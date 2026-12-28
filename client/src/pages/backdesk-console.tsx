@@ -163,6 +163,7 @@ type ClientControls = {
   adminUserCreationLimit: number;
   adminCanCreateAdmins: boolean;
   adminAdminCreationLimit: number;
+  devices: { all?: number; users?: Record<string, number> };
   admins: { id: number; name: string; email: string; createdUsers: number; createdAdmins: number }[];
 };
 
@@ -1124,6 +1125,15 @@ export default function BackDeskConsolePage() {
               </div>
             </div>
 
+            <div className="rounded-lg border bg-background p-4 space-y-3">
+              <label className="font-medium" htmlFor="device-limit">{t("Devices per account")}</label>
+              <p className="text-sm text-muted-foreground">{t("How many phones or computers can stay signed in with the same account. To set one account only, edit it in Users.")}</p>
+              <select id="device-limit" className="h-11 w-full rounded-md border border-input bg-card px-3 text-sm" value={clientControls?.devices?.all ?? 1}
+                disabled={updateClientControlsMutation.isPending} onChange={event => updateClientControlsMutation.mutate({ devices: { all: Number(event.target.value) } })}>
+                {[1, 2, 3, 4, 5].map(count => <option key={count} value={count}>{count} {count === 1 ? t("device") : t("devices")}</option>)}
+              </select>
+            </div>
+
             <div className="rounded-lg border bg-background p-4 space-y-3 lg:col-span-3">
               <div className="font-medium">{t("Admin usage")}</div>
               <ScrollArea className="h-32 pr-2">
@@ -1133,7 +1143,7 @@ export default function BackDeskConsolePage() {
                       <div className="truncate font-medium">{admin.name}</div>
                       <div className="truncate text-xs text-muted-foreground">{admin.email}</div>
                       <div className="mt-2 flex flex-wrap gap-2">
-                        <Badge variant="outline">{t("Users")}{admin.createdUsers}/{clientControls?.adminUserCreationLimit ?? 0}</Badge>
+                        <Badge variant="outline">{t("Users")} {admin.createdUsers}/{clientControls?.adminUserCreationLimit ?? 0}</Badge>
                         <Badge variant="secondary">{t("Admins")} {admin.createdAdmins}/{clientControls?.adminAdminCreationLimit ?? 0}</Badge>
                       </div>
                     </div>

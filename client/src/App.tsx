@@ -208,6 +208,8 @@ function BranchScopeSelector() {
 
   if (!isAdmin) return null;
   if (!isBackDesk && !branchControl?.enabledForAdmin) return null;
+  // With a single shop there is nothing to choose.
+  if (branches.length <= 1) return null;
 
   const activeBranch = branches.find((branch) => String(branch.id) === activeShopId);
   const selectedLabel = activeShopId === "all" ? t("Toutes les boutiques") : activeBranch?.name || t("Selected branch");

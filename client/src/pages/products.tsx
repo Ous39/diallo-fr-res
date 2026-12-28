@@ -165,8 +165,8 @@ export default function ProductsPage() {
               const status = stockStatus(item);
               return (
                 <Card key={item.id} className="min-w-0" data-testid={`product-card-${item.id}`}>
-                  <CardContent className="flex h-full flex-col gap-4 p-4">
-                    <div className="flex gap-3">
+                  <CardContent className="product-row flex h-full flex-col gap-4 p-4">
+                    <div className="product-main flex gap-3">
                       <ProductPhoto product={item} />
                       <div className="min-w-0">
                         <button type="button" className="break-words text-left font-semibold hover:underline [overflow-wrap:anywhere]"
@@ -175,13 +175,13 @@ export default function ProductsPage() {
                         <p className="mt-1 text-xs text-muted-foreground">{categories[item.category]}</p>
                       </div>
                     </div>
-                    <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
+                    <div className="product-stock mt-auto flex flex-wrap items-center justify-between gap-2">
                       <Badge variant="secondary" className="gap-1.5 font-medium">
                         <span className={`h-2 w-2 rounded-full ${dots[status]}`} />{labels[status]}
                       </Badge>
                       <span className="break-all text-sm font-medium tabular-nums">{amount(item.currentStock, item.unit)}</span>
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+                    <div className="product-price flex flex-wrap items-center justify-between gap-2 border-t pt-3">
                       <div>
                         <p className="text-xs text-muted-foreground">{t("Détail / Gros")}</p>
                         <p className="text-sm font-medium tabular-nums">{formatGMD(item.retailPrice)} / {formatGMD(item.wholesalePrice)}</p>

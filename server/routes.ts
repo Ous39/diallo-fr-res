@@ -36,7 +36,7 @@ import path from "path";
 import { generateReportPDF } from "./services/pdfGenerator";
 import { caption, csvTables, reportTables, settlementTables } from "./services/report-export";
 import { receiptMessage, type ReceiptData } from "./services/receipt-layout";
-import { generateReceiptImage, generateReceiptPDF, renderReceiptHTML } from "./services/receiptRenderer";
+import { generateReceiptImage, generateReceiptPDF, missingReceiptPage, renderReceiptHTML } from "./services/receiptRenderer";
 import { sendWhatsAppReceipt } from "./services/whatsapp";
 import { resolveMethodFactorFromProduct } from "@shared/unit-config";
 import { isAdminLikeRole, isBackDeskRole, isDeveloperRole, canRoleAssignTarget, canUserManageTarget, filterVisibleUsersForRole, getBackDeskAccessibleModules } from "./backdesk";
@@ -598,6 +598,27 @@ export async function registerRoutes(
     }
   }
 
+  // The owner decides on how many devices an account may stay signed in. One unless changed.
+  const maxDevices = 5;
+  async function deviceLimits() {
+    const [all, each] = await Promise.all([storage.getSetting("session_limit"), storage.getSetting("session_limits")]);
+    const valid = (value: unknown) => Number.isInteger(value) && Number(value) >= 1 && Number(value) <= maxDevices;
+    let users: Record<string, number> = {};
+    try { users = Object.fromEntries(Object.entries(JSON.parse(each?.value || "{}")).filter(([, limit]) => valid(limit))) as Record<string, number>; } catch { /* keep the general limit */ }
+    return { all: valid(Number(all?.value)) ? Number(all!.value) : 1, users };
+  }
+
+  /** Signs out the oldest devices above the limit. The current one always stays. */
+  async function keepAllowedSessions(userId: number, currentSessionId = ""): Promise<number> {
+    const limits = await deviceLimits(), limit = limits.users[userId] ?? limits.all;
+    await sessionPool.query(
+      `DELETE FROM "session" WHERE sid IN (
+         SELECT sid FROM "session" WHERE (sess->>'userId')::int = $1 ORDER BY (sid = $2) DESC, expire DESC OFFSET $3)`,
+      [userId, currentSessionId, limit],
+    );
+    return limit;
+  }
+
   async function activateSingleDeviceSession(req: Request, user: any, actionLabel = "logged in") {
     await new Promise<void>((resolve, reject) => {
       req.session.regenerate((err) => {
@@ -609,9 +630,10 @@ export async function registerRoutes(
     req.session.userId = user.id;
     req.session.user = sanitizeUser(user);
     await saveSession(req);
-    await invalidateOtherSessionsForUser(user.id, req.sessionID);
+    const limit = await keepAllowedSessions(user.id, req.sessionID);
     await storage.updateUser(user.id, { lastLogin: new Date() } as any);
-    await logActivity(user.id, actionLabel, "auth", undefined, "Single-device session activated", req.ip);
+    await logActivity(user.id, actionLabel, "auth", undefined, limit === 1 ? "Single-device session activated" : "Session opened on this device", req.ip);
+    return limit;
   }
 
   // Auth Routes
@@ -658,12 +680,12 @@ export async function registerRoutes(
         });
       }
 
-      await activateSingleDeviceSession(req, user, "logged in");
+      const devices = await activateSingleDeviceSession(req, user, "logged in");
 
       res.json({
         ...sanitizeUser(user),
-        sessionPolicy: "single_device",
-        message: "Login successful. Any previous session for this account has been signed out.",
+        sessionPolicy: devices === 1 ? "single_device" : "several_devices",
+        message: devices === 1 ? "Login successful. Any previous session for this account has been signed out." : "Login successful",
       });
     } catch (error) {
       console.error("Login error:", error);
@@ -713,11 +735,11 @@ export async function registerRoutes(
 
       // Clear pending 2FA and activate a single-device session.
       delete req.session.pendingTwoFactor;
-      await activateSingleDeviceSession(req, user, "logged in with 2FA");
+      const devices = await activateSingleDeviceSession(req, user, "logged in with 2FA");
 
       res.json({
         ...sanitizeUser(user),
-        sessionPolicy: "single_device",
+        sessionPolicy: devices === 1 ? "single_device" : "several_devices",
         message: "Login successful. Any previous session for this account has been signed out.",
       });
     } catch (error) {
@@ -2105,14 +2127,14 @@ async function orderReceiptPayload(id: number): Promise<ReceiptData | null> {
   };
 }
 
-function sendReceiptPage(req: Request, res: Response, data: ReceiptData) {
+function sendReceiptPage(req: Request, res: Response, data: ReceiptData, publicLink?: string) {
   res.setHeader("Cache-Control", "private, no-store");
   res.setHeader("Referrer-Policy", "no-referrer");
   res.setHeader("X-Robots-Tag", "noindex, nofollow");
   res.type("html").send(renderReceiptHTML(data, {
     lang: req.query.lang === "en" ? "en" : "fr",
     paperWidth: req.query.paper === "standard" ? "standard" : data.businessProfile?.receiptFormat || "88mm",
-    autoPrint: req.query.embedded !== "1" && req.query.autoprint === "1", controls: req.query.embedded !== "1",
+    autoPrint: req.query.embedded !== "1" && req.query.autoprint === "1", controls: req.query.embedded !== "1", publicLink,
   }));
 }
 
@@ -2171,20 +2193,39 @@ app.get("/api/sales/:id/receipt/pdf", requireAuth, receiptAction(false, "pdf"));
 app.post("/api/sales/:id/receipt/share", requireAuth, receiptAction(false, "share"));
 
 // Secure public token receipt. This is the only receipt URL that should be shared externally.
+async function sharedReceipt(token: string) {
+  const verified = verifyReceiptShareToken(token);
+  if (!verified || (!verified.order && await needsOrderReview(verified.saleId))) return null;
+  return verified.order ? orderReceiptPayload(verified.saleId) : buildReceiptPayload(verified.saleId);
+}
+
 app.get("/receipt/share/:token", async (req, res) => {
   try {
-    const verified = verifyReceiptShareToken(req.params.token);
-    if (!verified) {
-      return res.status(404).send("Receipt link is invalid or expired.");
-    }
-
-    if (!verified.order && await needsOrderReview(verified.saleId)) return res.sendStatus(404);
-    const payload = verified.order ? await orderReceiptPayload(verified.saleId) : await buildReceiptPayload(verified.saleId);
-    if (!payload) return res.status(404).send("Receipt not found.");
-    sendReceiptPage(req, res, payload);
+    const data = await sharedReceipt(req.params.token);
+    if (!data) return res.status(404).type("html").send(missingReceiptPage());
+    // Absolute addresses let WhatsApp show the receipt itself in the conversation.
+    const origin = publicOrigin(process.env.PUBLIC_APP_URL) ?? "";
+    sendReceiptPage(req, res, data, `${origin}/receipt/share/${req.params.token}`);
   } catch (error) {
     console.error("Public receipt error:", error);
     res.status(500).send("Failed to open receipt.");
+  }
+});
+
+// The same receipt as a file, with the same private token.
+app.get("/receipt/share/:token/:file", async (req, res) => {
+  try {
+    const { file } = req.params, lang = req.query.lang === "en" ? "en" : "fr";
+    if (file !== "image.png" && file !== "receipt.pdf") return res.sendStatus(404);
+    const data = await sharedReceipt(req.params.token);
+    if (!data) return res.sendStatus(404);
+    const name = data.sale.invoiceNumber.replace(/[^A-Za-z0-9_-]/g, "_");
+    res.set({ "Cache-Control": "private, max-age=300", "X-Robots-Tag": "noindex, nofollow", "Content-Disposition": `${req.query.download === "1" ? "attachment" : "inline"}; filename="${name}.${file.slice(-3)}"` });
+    if (file === "image.png") res.type("png").send(await generateReceiptImage(data, lang));
+    else res.type("pdf").send(await generateReceiptPDF(data, lang));
+  } catch (error) {
+    console.error("Public receipt file error:", error instanceof Error ? error.name : "error");
+    res.sendStatus(500);
   }
 });
 
@@ -4958,6 +4999,7 @@ function toExcelXml(rows: Record<string, any>[]): string {
         adminUserCreationLimit,
         adminCanCreateAdmins,
         adminAdminCreationLimit,
+        devices: await deviceLimits(),
         admins: adminRows,
       });
     } catch (error) {
@@ -4974,6 +5016,21 @@ function toExcelXml(rows: Record<string, any>[]): string {
       }
 
       const updates: any[] = [];
+      if (req.body.devices !== undefined) {
+        const limit = z.number().int().min(1).max(maxDevices);
+        const input = z.object({ all: limit.optional(), user: z.object({ id: z.number().int().positive(), limit: limit.nullable() }).optional() }).safeParse(req.body.devices);
+        if (!input.success) return res.status(400).json({ message: "Choose 1 to 5 devices" });
+        const { all, user } = input.data;
+        if (all !== undefined) updates.push(await storage.upsertSetting({ key: "session_limit", value: String(all), description: "Devices on which an account may stay signed in.", updatedBy: req.session.userId! }));
+        if (user) {
+          if (!(await storage.getUser(user.id))) return res.status(404).json({ message: "User not found" });
+          const { users } = await deviceLimits();
+          if (user.limit === null) delete users[user.id]; else users[user.id] = user.limit;
+          updates.push(await storage.upsertSetting({ key: "session_limits", value: JSON.stringify(users), description: "Devices allowed for particular accounts.", updatedBy: req.session.userId! }));
+        }
+        // A lower limit applies at once.
+        for (const account of user ? [{ id: user.id }] : await storage.getAllUsers()) await keepAllowedSessions(account.id, account.id === req.session.userId ? req.sessionID : "");
+      }
       if (req.body.branchManagementEnabledForAdmin !== undefined) {
         updates.push(await storage.upsertSetting({
           key: "branch_management_enabled_for_admin",

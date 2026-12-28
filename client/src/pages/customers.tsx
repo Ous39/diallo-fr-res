@@ -178,8 +178,8 @@ export default function CustomersPage() {
                 onClick={() => setLocation(`/customers/${customer.id}`)}
                 data-testid={`customer-card-${customer.id}`}
               >
-                <CardContent className="p-6">
-                  <div className="flex items-start justify-between mb-4">
+                <CardContent className="customer-row p-6">
+                  <div className="customer-name flex items-start justify-between mb-4">
                     <div>
                       <h3 className="font-semibold break-words">{customer.name}</h3>
                       {customer.contactPerson && (
@@ -194,7 +194,7 @@ export default function CustomersPage() {
                     </Badge>
                   </div>
 
-                  <div className="space-y-2 text-sm">
+                  <div className="customer-contact space-y-2 text-sm">
                     <div className="flex items-center gap-2 text-muted-foreground">
                       <Phone className="h-4 w-4" />
                       {customer.phone}
@@ -207,7 +207,7 @@ export default function CustomersPage() {
                     )}
                   </div>
 
-                  <div className="mt-4 pt-4 border-t flex items-center justify-between">
+                  <div className="customer-balance mt-4 pt-4 border-t flex items-center justify-between">
                     <div>
                       <p className="text-xs text-muted-foreground">{t("Solde")}</p>
                       <p className={`text-sm font-medium ${

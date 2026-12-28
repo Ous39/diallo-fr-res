@@ -1,6 +1,7 @@
 import {createRoot} from "react-dom/client";
 import {useEffect} from "react";
 import "./index.css";
+import "./phone.css";
 
 function Ready(){
   useEffect(()=>{window.dispatchEvent(new Event("pos-ready"));},[]);

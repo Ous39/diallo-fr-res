@@ -82,6 +82,7 @@ const exact: Record<string, string> = {
   "auth": "connexion", "user": "utilisateur", "shop": "boutique", "product": "produit", "product_sales_methods": "méthodes de vente", "inventory": "stock", "inventory_batch": "lot",
   "supplier": "fournisseur", "customer": "client", "sale": "vente", "payment": "paiement", "order": "commande", "settlement": "clôture", "cash_settlement": "clôture de caisse",
   "currency_rate": "taux de change", "settings": "réglages", "expense": "dépense", "product_image": "photo", "follow_up": "suivi", "notifications": "notifications",
+  "Session opened on this device": "Session ouverte sur cet appareil",
   "Single-device session activated": "Session ouverte sur cet appareil",
   // Stock movements
   "Sale FIFO allocation": "Vente", "Revised sale FIFO allocation": "Vente modifiée", "Sale revision": "Vente modifiée", "Unpaid sale cancelled": "Vente annulée",

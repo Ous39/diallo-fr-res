@@ -2,7 +2,7 @@
 export const serverMessages: Record<string, string> = {
   // General
   "Please retry later": "Réessayez plus tard.", "Too many requests. Please wait and try again.": "Trop de demandes. Patientez puis réessayez.", "Cross-site request denied": "Demande refusée : elle vient d’un autre site.",
-  "Demo seeding disabled for this client edition": "Les données de démonstration sont désactivées.", "Not found": "Introuvable", "unknown": "inconnu", "Download failed": "Téléchargement impossible", "Invalid identifier": "Identifiant invalide",
+  "Demo seeding disabled for this client edition": "Les données de démonstration sont désactivées.", "Login successful": "Connexion réussie", "Choose 1 to 5 devices": "Choisissez de 1 à 5 appareils", "Not found": "Introuvable", "unknown": "inconnu", "Download failed": "Téléchargement impossible", "Invalid identifier": "Identifiant invalide",
   "Missing required fields": "Remplissez les champs obligatoires", "No valid fields to update": "Aucune modification à enregistrer", "No data available": "Aucune donnée disponible",
   // Account
   "Two-factor authentication required": "Vérification en deux étapes nécessaire", "Login successful. Any previous session for this account has been signed out.": "Connexion réussie. La session précédente de ce compte est fermée.",

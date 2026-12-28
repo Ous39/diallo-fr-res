@@ -1,6 +1,6 @@
 import puppeteer, { Browser, type Page } from "puppeteer";
 import { renderReceiptHTML, type ReceiptData } from "./receipt-layout";
-export { renderReceiptHTML } from "./receipt-layout";
+export { missingReceiptPage, renderReceiptHTML } from "./receipt-layout";
 import { execSync } from "child_process";
 import fs from "fs";
 import os from "os";

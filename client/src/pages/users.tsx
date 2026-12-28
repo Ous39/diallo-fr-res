@@ -1,3 +1,4 @@
+import { Label } from "@/components/ui/label";
 import { serverText } from "@/lib/server-text";
 import { t } from "@/lib/language";
 import { useState } from "react";
@@ -125,6 +126,10 @@ export default function UsersPage() {
     enabled: !!viewingActivityUserId,
   });
 
+  // Owner only: how many devices this account may use at the same time. Empty means the general limit.
+  const { data: controls } = useQuery<{ devices: { all: number; users: Record<string, number> } }>({ queryKey: ["/api/backdesk/client-controls"], enabled: isBackDesk });
+  const [devices, setDevices] = useState("");
+
   const form = useForm<z.input<typeof userSchema>, unknown, UserForm>({
     resolver: zodResolver(userSchema),
     defaultValues: {
@@ -165,6 +170,10 @@ export default function UsersPage() {
         delete updateData.password;
       }
       const res = await apiRequest("PATCH", `/api/users/${id}`, updateData);
+      if (isBackDesk && devices !== String(controls?.devices.users[id] ?? "")) {
+        await apiRequest("POST", "/api/backdesk/client-controls", { devices: { user: { id, limit: devices ? Number(devices) : null } } });
+        queryClient.invalidateQueries({ queryKey: ["/api/backdesk/client-controls"] });
+      }
       return res.json();
     },
     onSuccess: () => {
@@ -239,6 +248,7 @@ export default function UsersPage() {
 
   const handleOpenEdit = (user: UserWithoutSensitive) => {
     setEditingUser(user);
+    setDevices(String(controls?.devices.users[user.id] ?? ""));
     form.reset({
       email: user.email,
       password: "",
@@ -323,7 +333,7 @@ export default function UsersPage() {
         }}
       />
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="user-summary grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">{t("Total Users")}</CardTitle>
@@ -394,7 +404,7 @@ export default function UsersPage() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <Table>
+              <div className="user-table"><Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t("Name")}</TableHead>
@@ -507,7 +517,7 @@ export default function UsersPage() {
                     </TableRow>
                   ))}
                 </TableBody>
-              </Table>
+              </Table></div>
             </div>
           )}
         </CardContent>
@@ -654,6 +664,13 @@ export default function UsersPage() {
                   </FormItem>
                 )}
               />
+              {isBackDesk && editingUser && <div className="grid gap-2">
+                <Label htmlFor="user-devices">{t("Devices signed in at the same time")}</Label>
+                <select id="user-devices" className={listClass} value={devices} onChange={event => setDevices(event.target.value)}>
+                  <option value="">{t("Same as other accounts")} ({controls?.devices.all ?? 1})</option>
+                  {[1, 2, 3, 4, 5].map(count => <option key={count} value={count}>{count} {count === 1 ? t("device") : t("devices")}</option>)}
+                </select>
+              </div>}
               <DialogFooter>
                 <Button
                   type="button"
