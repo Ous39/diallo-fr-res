@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import { lineAmount, stockAmount, fixed, scaled, createGuestRequestId } from '../shared/guest-order.ts';
+import { validImage, imageExtension, isPublicImageName, storeProductImage, MAX_IMAGE_BYTES } from '../server/services/product-image.ts';
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jhZkAAAAASUVORK5CYII=', 'base64');
+test('85,000 FCFA reference sale totals exactly',()=>{const total=[[20,500],[5,2500],[2,12500],[10,3750]].reduce((n,[q,p])=>n+lineAmount(q,p),0n);assert.equal(fixed(total),'85000.00');});
+test('fractional line rounding is half-up, exact',()=>{assert.equal(fixed(lineAmount('0.05','0.10')),'0.01');assert.equal(fixed(lineAmount('0.04','0.10')),'0.00');assert.equal(fixed(lineAmount('2.35','333.33')),'783.33');});
+test('cable roll conversion uses exact hundredths',()=>{assert.equal(fixed(stockAmount(15,'0.010000')),'0.15');assert.equal(fixed(stockAmount(100,'0.010000')),'1.00');assert.throws(()=>stockAmount(0.01,'0.010000'));});
+test('negative, zero, excessive or unrepresentable amounts are rejected',()=>{assert.throws(()=>lineAmount(-1,10));assert.throws(()=>lineAmount(0,10));assert.throws(()=>lineAmount(1,1.001));assert.throws(()=>lineAmount(10000,10000000));assert.throws(()=>stockAmount(1,'0'));assert.throws(()=>scaled('1e5'));});
+test('secure UUID v4 request IDs are different',()=>{const ids=Array.from({length:100},()=>createGuestRequestId());assert.equal(new Set(ids).size,100);assert.ok(ids.every(s=>/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(s)));});
+test('PNG signature and supported MIME accepted; mismatched, HTML, SVG rejected',()=>{assert.equal(imageExtension('image/jpeg'),'jpg');assert.equal(imageExtension('image/svg+xml'),undefined);assert.ok(validImage(png,'image/png'));assert.ok(!validImage(png,'image/jpeg'));assert.ok(!validImage(Buffer.from('<svg onload="alert(1)"></svg>'),'image/svg+xml'));assert.ok(!validImage(Buffer.from('<html>fake file</html>'),'image/png'));assert.ok(!validImage(Buffer.alloc(MAX_IMAGE_BYTES+1),'image/png'));assert.ok(!validImage(png.subarray(0,-6),'image/png'));});
+test('public image names reject paths, HTML and SVG',()=>{assert.ok(isPublicImageName('product-123.webp'));assert.ok(isPublicImageName('old-photo.gif'));for(const name of ['../x.png','x.svg','x.png.html','x/1.jpg','.hidden.png','a%2fb.jpg'])assert.ok(!isPublicImageName(name),name);});
+test('image write creates directory, returns unique public paths, preserves previous upload',async()=>{const root=await mkdtemp(path.join(os.tmpdir(),'diallo-upload-test-'));try{const folder=path.join(root,'new','images');const a=await storeProductImage(folder,png,'image/png');const b=await storeProductImage(folder,png,'image/png');assert.notEqual(a,b);assert.ok(a.startsWith('/objects/uploads/'));assert.deepEqual(await readFile(path.join(folder,path.basename(a))),png);assert.deepEqual(await readFile(path.join(folder,path.basename(b))),png);await assert.rejects(storeProductImage(folder,png,'image/svg+xml'));assert.equal((await readdir(folder)).length,2);}finally{await rm(root,{recursive:true,force:true});}});

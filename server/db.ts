@@ -1,0 +1,18 @@
+import { Pool } from "pg";
+import { drizzle } from "drizzle-orm/node-postgres";
+
+if (!process.env.DATABASE_URL) {
+  throw new Error("DATABASE_URL is required");
+}
+
+const databaseUrl = new URL(process.env.DATABASE_URL);
+if (databaseUrl.pathname !== "/diallo_freres_db") throw new Error("This client edition requires diallo_freres_db; do not connect to another business database.");
+
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  connectionTimeoutMillis: 5000,
+});
+
+pool.on("error", (error:NodeJS.ErrnoException)=>console.error("Database connection interrupted",error.code||"unknown"));
+export const db = drizzle(pool);
+export { pool };

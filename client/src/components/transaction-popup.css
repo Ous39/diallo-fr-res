@@ -1,0 +1,94 @@
+.tx-popup[role=dialog] {
+  --gutter: 20px;
+  position: fixed;
+  z-index: 50;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  width: min(680px, calc(100vw - 40px));
+  max-height: 92vh;
+  max-height: min(92dvh, 960px);
+  overflow: hidden;
+  border: 1px solid hsl(var(--border));
+  border-radius: 18px;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+}
+.tx-popup.tx-popup-orders {width: min(1060px, calc(100vw - 40px))}
+.tx-popup-close {
+  position: absolute;
+  right: 14px;
+  top: 18px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  color: hsl(var(--muted-foreground));
+}
+.tx-popup[role=dialog] .tx-popup-close:focus-visible {outline-width:2px;outline-offset:-3px}
+.tx-popup-close:hover {background: hsl(var(--muted));color:hsl(var(--foreground))}
+.tx-popup-close:disabled {opacity:.4}
+.tx-popup > :is(p, div:not(.tx-document)) {padding: 30px 64px 30px 24px}
+.tx-document {display:flex;flex-direction:column;min-height:0}
+.tx-document > header {
+  flex: none;
+  padding: 16px 70px 16px var(--gutter);
+  border-bottom: 1px solid hsl(var(--border));
+}
+.tx-document h1 {font-size:18px;line-height:1.28}
+.tx-document h1 span {display:inline-block;max-width:100%;color:hsl(var(--muted-foreground))}
+.tx-document-icon {
+  display:grid;
+  place-items:center;
+  width:42px;
+  height:42px;
+  border-radius:12px;
+  background:hsl(var(--primary)/.1);
+  color:hsl(var(--primary));
+}
+.tx-document-body {min-width:0}
+.tx-document .tx-document-body {
+  min-height:0;
+  padding: var(--gutter);
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  background:hsl(var(--muted)/.42);
+}
+.tx-popup-sales .tx-document-body {padding:0}
+.tx-popup-sales article {border:0;border-radius:0;box-shadow:none}
+.tx-popup .tx-document-actions {width:auto}
+.tx-popup .tx-document-actions button {padding-inline:12px}
+.tx-popup form .flex.justify-between {flex-wrap:wrap;gap:4px}
+.tx-popup form button {height:auto;min-height:44px;white-space:normal}
+.tx-popup :is(input,select) {min-width:0;max-width:100%}
+@media (max-width: 759px) {
+  .tx-popup[role=dialog] {
+    --gutter:12px;
+    width:calc(100vw - 16px);
+    max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    border-radius:16px;
+  }
+  .tx-popup-close {right:7px;top:8px}
+  .tx-document > header {padding:12px;gap:10px}
+  .tx-document > header > div:first-of-type {padding-right:40px}
+  .tx-document h1 {font-size:16px}
+  .tx-document h1 span {font-size:12px;line-height:1.35}
+  .tx-popup .tx-document-actions {width:100%;gap:6px}
+  .tx-popup .tx-document-actions button {padding-inline:9px;font-size:13px;min-width:44px}
+  .tx-popup .tx-document-actions button[data-testid] {flex:1}
+  .tx-popup .tx-document-body article > div:first-child {padding:14px}
+}
+@media (max-width:480px) {
+  .tx-document-icon {display:none}
+  .tx-popup .tx-document-actions button {gap:5px}
+  .tx-popup form button {padding-inline:8px}
+}
+@media (max-height:480px) {
+  .tx-document > header {padding-block:6px;gap:6px}
+  .tx-popup-close {top:6px}
+  .tx-document-icon {display:none}
+  .tx-document h1 span {font-size:12px}
+}

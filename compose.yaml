@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: diallo_freres_db
+      POSTGRES_USER: diallo_user
+      POSTGRES_PASSWORD: ${DIALLO_DB_PASSWORD:?Set DIALLO_DB_PASSWORD in .env}
+    ports:
+      - '127.0.0.1:5542:5432'
+    volumes:
+      - diallo_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U diallo_user -d diallo_freres_db']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+volumes:
+  diallo_pgdata:

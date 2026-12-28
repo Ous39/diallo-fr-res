@@ -1,0 +1,28 @@
+[Unit]
+Description=Diallo POS Phase 1
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=diallo-pos
+Group=diallo-pos
+WorkingDirectory=/opt/diallo-pos
+EnvironmentFile=/etc/diallo-pos/runtime.env
+Environment=HOME=/var/lib/diallo-pos
+ExecStartPre=/usr/bin/node --experimental-strip-types script/preflight.ts
+ExecStartPre=/usr/bin/node script/verify-renderer.mjs
+ExecStart=/usr/bin/node script/start-production.cjs
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=120
+UMask=0077
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/diallo-pos
+ProtectHome=true
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

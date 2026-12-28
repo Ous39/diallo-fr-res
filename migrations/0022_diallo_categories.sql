@@ -1,0 +1,12 @@
+ALTER TYPE product_category ADD VALUE IF NOT EXISTS 'electrical';
+ALTER TYPE product_category ADD VALUE IF NOT EXISTS 'cables';
+ALTER TYPE product_category ADD VALUE IF NOT EXISTS 'lighting';
+ALTER TYPE product_category ADD VALUE IF NOT EXISTS 'plumbing';
+ALTER TYPE product_category ADD VALUE IF NOT EXISTS 'sanitary';
+ALTER TYPE product_category ADD VALUE IF NOT EXISTS 'tools';
+ALTER TYPE product_category ADD VALUE IF NOT EXISTS 'cement';
+ALTER TYPE product_category ADD VALUE IF NOT EXISTS 'steel';
+ALTER TYPE product_category ADD VALUE IF NOT EXISTS 'construction';
+ALTER TYPE product_category ADD VALUE IF NOT EXISTS 'paint';
+ALTER TYPE product_category ADD VALUE IF NOT EXISTS 'adhesives';
+ALTER TABLE product_sales_methods ALTER COLUMN factor TYPE numeric(14,6);
