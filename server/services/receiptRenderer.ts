@@ -1,4 +1,4 @@
-import puppeteer, { Browser } from "puppeteer";
+import puppeteer, { Browser, type Page } from "puppeteer";
 import { renderReceiptHTML, type ReceiptData } from "./receipt-layout";
 export { renderReceiptHTML } from "./receipt-layout";
 import { execSync } from "child_process";
@@ -74,7 +74,7 @@ async function findChromiumPath(): Promise<string | undefined> {
   return undefined;
 }
 
-export async function launchBrowser(): Promise<Browser> {
+async function launchBrowser(): Promise<Browser> {
   const executablePath = await findChromiumPath();
 
   const args = [
@@ -94,6 +94,8 @@ export async function launchBrowser(): Promise<Browser> {
       ...(executablePath ? { executablePath } : {}),
       args,
       protocolTimeout: 120000,
+      // The browser stops with the server, and does not hold up a restart.
+      pipe: true, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false,
     });
   } catch (error) {
     console.error("Failed to launch Chromium for receipt rendering", {
@@ -105,10 +107,38 @@ export async function launchBrowser(): Promise<Browser> {
   }
 }
 
-export async function generateReceiptPDF(data: ReceiptData, lang: "fr" | "en" = "fr"): Promise<Buffer> {
-  const browser = await launchBrowser();
+// Starting Chromium takes seconds, so one is kept ready between documents and closed when idle.
+const idleMs = 30 * 60_000;
+let shared: Promise<Browser> | undefined, idle: NodeJS.Timeout | undefined, busy = 0;
+
+async function readyBrowser(): Promise<Browser> {
+  const starting = shared ??= launchBrowser();
+  const forget = () => { if (shared === starting) shared = undefined; };
+  const browser = await starting.catch(error => { forget(); throw error; });
+  if (browser.connected) return browser;
+  forget(); // it crashed since the last document
+  return readyBrowser();
+}
+
+/** Runs one document in its own page of the shared browser. */
+export async function withPage<T>(work: (page: Page) => Promise<T>): Promise<T> {
+  clearTimeout(idle);
+  busy++;
+  let page: Page | undefined;
   try {
-    const page = await browser.newPage();
+    page = await (await readyBrowser()).newPage();
+    return await work(page);
+  } finally {
+    await page?.close().catch(() => undefined);
+    if (--busy === 0) {
+      idle = setTimeout(() => { const old = shared; shared = undefined; void old?.then(browser => browser.close()).catch(() => undefined); }, idleMs);
+      idle.unref();
+    }
+  }
+}
+
+export async function generateReceiptPDF(data: ReceiptData, lang: "fr" | "en" = "fr"): Promise<Buffer> {
+  return withPage(async page => {
     await page.setJavaScriptEnabled(false);
     const paper=data.businessProfile?.receiptFormat;
     await page.setViewport({ width: paper==="A4" ? 794 : 420, height: 800 });
@@ -125,16 +155,11 @@ export async function generateReceiptPDF(data: ReceiptData, lang: "fr" | "en" = 
       printBackground: true,
     });
     return Buffer.from(pdf);
-  } finally {
-    await browser.close().catch(() => undefined);
-  }
+  });
 }
 
 export async function generateReceiptImage(data: ReceiptData, lang: "fr" | "en" = "fr"): Promise<Buffer> {
-  const browser = await launchBrowser();
-  const page = await browser.newPage();
-
-  try {
+  return withPage(async page => {
     const html = renderReceiptHTML(data, { paperWidth: "standard",lang });
     await page.setViewport({ width: 460, height: 800, deviceScaleFactor: 2 });
     await page.setContent(html, { waitUntil: "load" });
@@ -147,18 +172,13 @@ export async function generateReceiptImage(data: ReceiptData, lang: "fr" | "en" 
     const screenshot = await root.screenshot({type:'png',omitBackground:false});
 
     return Buffer.from(screenshot);
-  } finally {
-    await page.close().catch(() => undefined);
-    await browser.close().catch(() => undefined);
-  }
+  });
 }
 export async function renderShopPosterPng(svg:string):Promise<Buffer> {
-  const browser=await launchBrowser();
-  try {
-    const page=await browser.newPage();
+  return withPage(async page => {
     await page.setJavaScriptEnabled(false);
     await page.setViewport({width:840,height:1188,deviceScaleFactor:3});
     await page.setContent('<style>body{margin:0}</style>'+svg,{waitUntil:"load"});
     return Buffer.from(await page.screenshot({type:"png"}));
-  } finally { await browser.close().catch(()=>undefined); }
+  });
 }

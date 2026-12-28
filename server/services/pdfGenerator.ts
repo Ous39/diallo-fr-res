@@ -1,10 +1,8 @@
-import { launchBrowser } from "./receiptRenderer";
+import { withPage } from "./receiptRenderer";
 import { htmlText, type ExportTable } from "./report-export";
 
 export async function generateReportPDF(title: string, period: string, tables: ExportTable[], fr: boolean): Promise<Buffer> {
-  const browser = await launchBrowser();
-  try {
-    const page = await browser.newPage();
+  return withPage(async page => {
     await page.setJavaScriptEnabled(false);
     const sections = tables.map(({title, headers, rows}) => `
       <h2>${htmlText(title)}</h2>
@@ -32,7 +30,5 @@ export async function generateReportPDF(title: string, period: string, tables: E
       footerTemplate: '<div style="font-size:9px;width:100%;text-align:center">Diallo &amp; Frères · <span class="pageNumber"></span> / <span class="totalPages"></span></div>',
       margin: {top:"12mm",right:"12mm",bottom:"16mm",left:"12mm"},
     }));
-  } finally {
-    await browser.close();
-  }
+  });
 }
