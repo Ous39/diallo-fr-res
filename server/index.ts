@@ -2,6 +2,7 @@ import "dotenv/config";
 import {pool} from "./db";
 import { productionIssues, uploadsAccessible } from "./services/deployment";
 import "./async-routes";
+import compression from "compression";
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
@@ -21,6 +22,8 @@ declare module "http" {
   }
 }
 
+// Lists such as the sales history are large and repetitive: compressed they are about ten times smaller.
+app.use(compression());
 app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");

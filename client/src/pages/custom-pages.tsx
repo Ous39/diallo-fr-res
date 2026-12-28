@@ -313,6 +313,7 @@ export default function CustomPagesPage() {
                           <Switch
                             checked={field.value}
                             onCheckedChange={field.onChange}
+                            aria-label={t("Published")}
                             data-testid="switch-published"
                           />
                         </FormControl>
@@ -334,6 +335,7 @@ export default function CustomPagesPage() {
                           <Switch
                             checked={field.value}
                             onCheckedChange={field.onChange}
+                            aria-label={t("Show in Sidebar")}
                             data-testid="switch-sidebar"
                           />
                         </FormControl>
