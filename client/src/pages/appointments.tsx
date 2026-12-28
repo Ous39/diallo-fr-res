@@ -1,3 +1,4 @@
+import { enumLabel } from "@/lib/language";
 import { confirmAction } from "@/lib/confirm-action";
 import { t } from "@/lib/language";
 import { useState } from "react";
@@ -484,7 +485,7 @@ export default function AppointmentsPage() {
                       <TableCell>
                         <Badge className={statusColors[appointment.status as keyof typeof statusColors]}>
                           <StatusIcon className="h-3 w-3 mr-1" />
-                          {appointment.status.replace("_", " ")}
+                          {enumLabel(appointment.status)}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">

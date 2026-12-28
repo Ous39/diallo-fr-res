@@ -6339,7 +6339,7 @@ app.post("/api/stock-movements", requireAuth, async (req, res) => {
       res.status(201).json(row);
     } catch (error: any) {
       console.error("Create manual debt error:", error);
-      res.status(400).json({ message: error.message || "Failed to create manual debt" });
+      res.status(error.code ? 500 : 400).json({ message: error.code || !error.message ? "Failed to create manual debt" : error.message });
     }
   });
 
@@ -6375,7 +6375,7 @@ app.post("/api/stock-movements", requireAuth, async (req, res) => {
       res.status(201).json(row);
     } catch (error: any) {
       console.error("Create manual debt payment error:", error);
-      res.status(400).json({ message: error.message || "Failed to record payment" });
+      res.status(error.code ? 500 : 400).json({ message: error.code || !error.message ? "Failed to record payment" : error.message });
     }
   });
 

@@ -47,7 +47,8 @@ export function CancelDocument({kind,record,onCancelled,disabled}:{
     onSuccess:()=>{
       setOpen(false);
       onCancelled();
-      void client.invalidateQueries();
+      // The document no longer exists for the POS: refresh everything except the page about it.
+      void client.invalidateQueries({predicate:({queryKey})=>!queryKey.join("/").startsWith(`/api/${kind}/${record.id}/`)&&queryKey.join("/")!==`/api/${kind}/${record.id}`});
       window.dispatchEvent(new CustomEvent("document-cancelled",{detail:{kind,id:record.id}}));
       toast({title:sale?(fr?"Vente annulée":"Sale cancelled"):(fr?"Commande annulée":"Order cancelled")});
     }

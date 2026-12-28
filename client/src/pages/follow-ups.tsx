@@ -939,7 +939,7 @@ export default function FollowUpsPage() {
                             <div className="grid grid-cols-2 gap-4 text-sm">
                               <div>
                                 <p className="text-muted-foreground">{t("Type de client")}</p>
-                                <p className="font-medium capitalize">{customer.type}</p>
+                                <p className="font-medium capitalize">{enumLabel(customer.type)}</p>
                               </div>
                               <div>
                                 <p className="text-muted-foreground">{t("Credit Limit")}</p>
@@ -1032,7 +1032,7 @@ export default function FollowUpsPage() {
                                 </p>
 
                                 <Badge variant="outline" className="capitalize">
-                                  {String(debt.debtType || "").replace(/_/g, " ")}
+                                  {enumLabel(debt.debtType)}
                                 </Badge>
 
                                 <Badge
@@ -1045,7 +1045,7 @@ export default function FollowUpsPage() {
                                   }
                                   className="capitalize"
                                 >
-                                  {debt.status}
+                                  {enumLabel(debt.status)}
                                 </Badge>
 
                                 {hasPendingFollowUp && (

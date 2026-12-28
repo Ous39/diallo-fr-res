@@ -1,3 +1,4 @@
+import type { Customer } from "@shared/schema";
 import { useActionAccess } from "@/lib/action-permissions";
 import { RecordsPager } from "@/components/records-pager";
 import { useResultsStart } from "@/hooks/use-results-start";
@@ -261,6 +262,9 @@ export default function DebtorsPage() {
   const { data: allPayments = [] } = useQuery<CustomerPayment[]>({
     queryKey: ["/api/customer-payments"],
   });
+
+  // Anyone can take a first debt, not only customers who already owe something.
+  const { data: customers = [] } = useQuery<Customer[]>({ queryKey: ["/api/customers"], enabled: isManualDebtDialogOpen });
 
   const { data: manualDebts = [] } = useQuery<ManualDebt[]>({
     queryKey: ["/api/manual-debts"],
@@ -1060,7 +1064,7 @@ export default function DebtorsPage() {
                           </TableCell>
 
                           <TableCell data-heading={t("Type")} className="capitalize">
-                            {String(debt.debtType || "").replace(/_/g, " ")}
+                            {enumLabel(debt.debtType)}
                           </TableCell>
 
                           <TableCell data-heading={t("Description")}>{debt.description || "-"}</TableCell>
@@ -1396,9 +1400,9 @@ export default function DebtorsPage() {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {debtors.map((debtor) => (
-                          <SelectItem key={debtor.id} value={debtor.id.toString()}>
-                            {debtor.name}
+                        {customers.filter((customer) => customer.isActive && !customer.isDefault).map((customer) => (
+                          <SelectItem key={customer.id} value={customer.id.toString()}>
+                            {customer.name}
                           </SelectItem>
                         ))}
                       </SelectContent>

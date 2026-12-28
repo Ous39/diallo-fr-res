@@ -1,3 +1,4 @@
+import { enumLabel } from "@/lib/language";
 import { t } from "@/lib/language";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -259,7 +260,7 @@ export default function ProfilePage() {
             <div className="flex items-center justify-between">
               <span className="text-sm text-muted-foreground">{t("Role")}</span>
               <Badge variant={profile?.role === "admin" || profile?.role === "back_desk" ? "default" : "secondary"} data-testid="badge-profile-role">
-                {profile?.role}
+                {enumLabel(profile?.role)}
               </Badge>
             </div>
             <div className="flex items-center justify-between">

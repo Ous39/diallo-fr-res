@@ -29,7 +29,7 @@ const exact: Record<string, string> = {
   // Suppliers and customers
   "Invalid supplier data": "Informations du fournisseur invalides", "Supplier not found": "Fournisseur introuvable", "Supplier is in another branch": "Ce fournisseur appartient à une autre boutique",
   "Supplier has an outstanding balance. Clear creditor balance before deleting.": "Ce fournisseur a un solde à payer. Réglez-le avant de le supprimer.",
-  "Customer not found": "Client introuvable", "Invalid customer data": "Informations du client invalides", "Manual debt not found": "Dette introuvable",
+  "Customer not found": "Client introuvable", "Invalid customer data": "Informations du client invalides", "Customer credit limit exceeded": "La limite de crédit du client est dépassée", "Select an active customer in this branch": "Choisissez un client actif de cette boutique", "Manual debt not found": "Dette introuvable",
   // Sales, payments and orders
   "Sale not found": "Vente introuvable", "At least one sale item is required": "Ajoutez au moins un article", "Sale total exceeds limit": "Le total de la vente est trop élevé",
   "Cancellation reason required": "Indiquez le motif de l’annulation", "Reload the sale before cancelling.": "Rechargez la vente avant de l’annuler.",
