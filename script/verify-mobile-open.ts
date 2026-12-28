@@ -267,6 +267,7 @@ try{
         await visible(".df-line");
       }
       if(kind==="orders" && width===1592){
+        await new Promise(done=>setTimeout(done,500)); // popup closing animation
         await page.click("#df-customer");
         await visible("[data-testid=customer-search]");
         await page.type("[data-testid=customer-search]","Test customer");
