@@ -1,3 +1,4 @@
+import { t } from "@/lib/language";
 import React from "react";
 import { ErrorState } from "@/components/ui-state";
 
@@ -22,8 +23,8 @@ export class AppErrorBoundary extends React.Component<
     if (this.state.hasError) {
       return (
         <ErrorState
-          title="Page could not display"
-          description={this.state.message || "This page had a display problem. Refresh the page or return to the dashboard."}
+          title={t("Page could not display")}
+          description={this.state.message || t("This page had a display problem. Refresh the page or return to the dashboard.")}
         />
       );
     }

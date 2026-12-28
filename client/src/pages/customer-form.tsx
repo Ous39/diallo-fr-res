@@ -33,11 +33,11 @@ import { useToast } from "@/hooks/use-toast";
 import type { Customer } from "@shared/schema";
 
 const customerFormSchema = z.object({
-  name: z.string().min(1, "Customer name is required"),
+  name: z.string().min(1, t("Customer name is required")),
   type: z.enum(["retail", "wholesale", "restaurant", "hotel", "other"]),
   contactPerson: z.string().optional(),
-  email: z.string().email("Invalid email address").optional().or(z.literal("")),
-  phone: z.string().min(1, "Phone number is required"),
+  email: z.string().email(t("Invalid email address")).optional().or(z.literal("")),
+  phone: z.string().min(1, t("Phone number is required")),
   address: z.string().optional(),
   creditLimit: z.string().optional(),
   notes: z.string().optional(),
@@ -207,7 +207,7 @@ export default function CustomerFormPage() {
                         <SelectContent>
                           <SelectItem value="retail">{t("Détail")}</SelectItem>
                           <SelectItem value="wholesale">{t("Gros")}</SelectItem>
-                          <SelectItem value="restaurant">Restaurant</SelectItem>
+                          <SelectItem value="restaurant">{t("Restaurant")}</SelectItem>
                           <SelectItem value="hotel">{t("Hotel")}</SelectItem>
                           <SelectItem value="other">{t("Autre")}</SelectItem>
                         </SelectContent>

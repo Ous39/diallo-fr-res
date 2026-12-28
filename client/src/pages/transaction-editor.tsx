@@ -1,3 +1,4 @@
+import { t } from "@/lib/language";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useParams } from "wouter";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -263,7 +264,7 @@ function Editor({kind,current,hours}:{kind:Kind;current:Detail;hours:number}){
             </div>
             <div className="ed-columns" aria-hidden="true">
               <span>{tr("Produit","Product")}</span><span>{tr("Unité","Unit")}</span><span>{tr("Quantité","Quantity")}</span>
-              <span>{tr("Prix unitaire","Unit price")}</span><span>Total</span>
+              <span>{tr("Prix unitaire","Unit price")}</span><span>{t("Total")}</span>
             </div>
             {rows.map((r,index)=>{
               const value=parse(r.quantity);
@@ -298,7 +299,7 @@ function Editor({kind,current,hours}:{kind:Kind;current:Detail;hours:number}){
                 <div className="ed-figure ed-price"><span>{tr("Prix unitaire","Unit price")}</span><strong>{r.price?money(r.price):"—"}</strong>
                   {r.changed&&<del>{money(r.original!.unitPrice)}</del>}
                 </div>
-                <div className="ed-figure ed-line-total"><span>Total</span><strong>{r.total===undefined?"—":amount(r.total)}</strong></div>
+                <div className="ed-figure ed-line-total"><span>{t("Total")}</span><strong>{r.total===undefined?"—":amount(r.total)}</strong></div>
                 {r.error&&<p className="ed-error" role="alert">{r.error} {r.lookup.isError&&
                   <button type="button" className="underline" onClick={()=>void r.lookup.refetch()}>{tr("Réessayer","Retry")}</button>}</p>}
               </article>;
@@ -320,7 +321,7 @@ function Editor({kind,current,hours}:{kind:Kind;current:Detail;hours:number}){
           </section>}
           <details className="ed-panel ed-note" open={!!doc.notes&&!generated}>
             <summary><NotebookPen size={17}/>{tr("Notes","Notes")}<ChevronDown size={16}/></summary>
-            <textarea aria-label="Notes" placeholder={tr("Ajouter une note…","Add a note…")} rows={2} data-testid={sale?"input-notes":"input-order-notes"} value={notes} onChange={e=>setNotes(e.target.value)}/>
+            <textarea aria-label={t("Notes")} placeholder={tr("Ajouter une note…","Add a note…")} rows={2} data-testid={sale?"input-notes":"input-order-notes"} value={notes} onChange={e=>setNotes(e.target.value)}/>
           </details>
         </div>
         <aside className="ed-panel ed-summary" ref={summaryRef} aria-label={summary}>
@@ -363,9 +364,9 @@ function Editor({kind,current,hours}:{kind:Kind;current:Detail;hours:number}){
         {picker==="new"?<form className="ed-create grid gap-3" onSubmit={e=>{e.preventDefault();create.mutate(new FormData(e.currentTarget))}}>
           <label>{tr("Nom","Name")}<input name="name" required/></label>
           <label>{tr("Téléphone","Phone")}<input name="phone" type="tel" required/></label>
-          <label>Type<select name="type">{Object.entries(tiers).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
+          <label>{t("Type")}<select name="type">{Object.entries(tiers).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
           <label>{tr("Adresse","Address")}<input name="address"/></label>
-          <label>Email<input type="email" name="email"/></label>
+          <label>{t("Email")}<input type="email" name="email"/></label>
           {create.error&&<p role="alert">{create.error.message}</p>}
           <Button disabled={create.isPending}>{tr("Créer le client","Create customer")}</Button>
         </form>:<>

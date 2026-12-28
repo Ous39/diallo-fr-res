@@ -138,7 +138,7 @@ export function PageFinder(){
       {url:"/profile",title:fr?"Mon profil":"My profile",icon:User},
       {url:"/help",title:fr?"Aide":"Help",icon:HelpCircle},
     ]},
-    ...(isAdmin?[{title:"Administration",items:adminItems}]:[])
+    ...(isAdmin?[{title:t("Administration"),items:adminItems}]:[])
   ];
   return <>
     <button className="page-finder" aria-label={title} aria-haspopup="dialog" onClick={()=>setOpen(true)}>
@@ -206,7 +206,7 @@ export function AppSidebar() {
         </SidebarGroup>)}
         {isAdmin && <SidebarGroup>
           <details open={adminItems.some(item=>item.url===location)||undefined}>
-            <summary className="cursor-pointer px-2 py-2 text-sm">Administration</summary>
+            <summary className="cursor-pointer px-2 py-2 text-sm">{t("Administration")}</summary>
             {links(adminItems)}
           </details>
         </SidebarGroup>}

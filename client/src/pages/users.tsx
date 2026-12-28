@@ -1,3 +1,4 @@
+import { serverText } from "@/lib/server-text";
 import { t } from "@/lib/language";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -83,10 +84,10 @@ type AccountLimits = {
 };
 
 const userSchema = z.object({
-  email: z.string().email("Invalid email address"),
+  email: z.string().email(t("Invalid email address")),
   password: z.string().min(8, t("Utilisez au moins 8 caractères")).optional().or(z.literal("")),
-  firstName: z.string().min(1, "First name is required"),
-  lastName: z.string().min(1, "Last name is required"),
+  firstName: z.string().min(1, t("First name is required")),
+  lastName: z.string().min(1, t("Last name is required")),
   role: z.enum(["admin", "employee", "back_desk", "developer"]),
   shopId: z.union([z.coerce.number(), z.literal("none"), z.literal("")]).optional(),
   phone: z.string().optional(),
@@ -122,7 +123,7 @@ export default function UsersPage() {
       const res = await fetch(`/api/users/${viewingActivityUserId}/activity`, {
         credentials: "include",
       });
-      if (!res.ok) throw new Error("Failed to fetch activity");
+      if (!res.ok) throw new Error(t("Failed to fetch activity"));
       return res.json();
     },
     enabled: !!viewingActivityUserId,
@@ -292,7 +293,7 @@ export default function UsersPage() {
   const adminCount = users.filter((u) => u.role === "admin" || u.role === "back_desk" || u.role === "developer").length;
   const developerCount = users.filter((u) => u.role === "developer").length;
 
-  const getRoleLabel = (role: string) => role === "back_desk" ? "Back Desk" : role === "developer" ? t("Developer") : role === "admin" ? t("Admin") : t("Employee");
+  const getRoleLabel = (role: string) => role === "back_desk" ? t("Back Desk") : role === "developer" ? t("Developer") : role === "admin" ? t("Admin") : t("Employee");
 
   const getActivityBadge = (action: string) => {
     if (action.includes("create") || action.includes("add")) {
@@ -318,7 +319,7 @@ export default function UsersPage() {
         title={t("User Management")}
         description={t("Add and manage user accounts")}
         action={{
-          label: "Add User",
+          label: t("Add User"),
           onClick: handleOpenCreate,
           icon: Plus,
         }}
@@ -399,7 +400,7 @@ export default function UsersPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t("Name")}</TableHead>
-                    <TableHead>E-mail</TableHead>
+                    <TableHead>{t("E-mail")}</TableHead>
                     <TableHead>{t("Role")}</TableHead>
                     <TableHead>{t("Branch")}</TableHead>
                     <TableHead>{t("Status")}</TableHead>
@@ -428,7 +429,7 @@ export default function UsersPage() {
                         </Badge>
                       </TableCell>
                       <TableCell>
-                        <Badge variant="outline">{(user as any).shopName || "General"}</Badge>
+                        <Badge variant="outline">{(user as any).shopName || t("General")}</Badge>
                       </TableCell>
                       <TableCell>
                         {user.isActive ? (
@@ -522,7 +523,7 @@ export default function UsersPage() {
             <DialogDescription>
               {editingUser 
                 ? t("Update user information. Leave password blank to keep current password.")
-                : "Create a new user account."}
+                : t("Create a new user account.")}
             </DialogDescription>
           </DialogHeader>
           <Form {...form}>
@@ -568,7 +569,7 @@ export default function UsersPage() {
                 name="email"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>E-mail</FormLabel>
+                    <FormLabel>{t("E-mail")}</FormLabel>
                     <FormControl>
                       <Input
                         type="email"
@@ -587,12 +588,12 @@ export default function UsersPage() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>
-                      Password {editingUser && "(leave blank to keep current)"}
+                      {t("Password")} {editingUser && "(leave blank to keep current)"}
                     </FormLabel>
                     <FormControl>
                       <Input
                         type="password"
-                        placeholder={editingUser ? "••••••••" : "Enter password"}
+                        placeholder={editingUser ? "••••••••" : t("Enter password")}
                         data-testid="input-password"
                         {...field}
                       />
@@ -606,7 +607,7 @@ export default function UsersPage() {
                 name="phone"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Phone (Optional)</FormLabel>
+                    <FormLabel>{t("Phone (Optional)")}</FormLabel>
                     <FormControl>
                       <Input
                         placeholder="+220 1234567"
@@ -627,19 +628,19 @@ export default function UsersPage() {
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger data-testid="select-role">
-                          <SelectValue placeholder="Select role" />
+                          <SelectValue placeholder={t("Select role")} />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {isBackDesk && <SelectItem value="back_desk">Owner / System Controller</SelectItem>}
-                        {isBackDesk && <SelectItem value="developer">Developer / UI Maintainer</SelectItem>}
-                        {(isBackDesk || accountLimits?.canCreateAdmins || editingUser?.role === "admin") && <SelectItem value="admin">Administrator</SelectItem>}
+                        {isBackDesk && <SelectItem value="back_desk">{t("Owner / System Controller")}</SelectItem>}
+                        {isBackDesk && <SelectItem value="developer">{t("Developer / UI Maintainer")}</SelectItem>}
+                        {(isBackDesk || accountLimits?.canCreateAdmins || editingUser?.role === "admin") && <SelectItem value="admin">{t("Administrator")}</SelectItem>}
                         <SelectItem value="employee">{t("Employee")}</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />
                     {!isBackDesk && !accountLimits?.canCreateAdmins && (
-                      <p className="text-xs text-muted-foreground">Your account can create employee accounts only.</p>
+                      <p className="text-xs text-muted-foreground">{t("Your account can create employee accounts only.")}</p>
                     )}
                   </FormItem>
                 )}
@@ -653,11 +654,11 @@ export default function UsersPage() {
                     <Select onValueChange={field.onChange} value={String(field.value || "none")}>
                       <FormControl>
                         <SelectTrigger data-testid="select-user-branch">
-                          <SelectValue placeholder="General / no branch" />
+                          <SelectValue placeholder={t("General / no branch")} />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="none">General / no branch</SelectItem>
+                        <SelectItem value="none">{t("General / no branch")}</SelectItem>
                         {branches.map((branch) => (
                           <SelectItem key={branch.id} value={String(branch.id)}>
                             {branch.name} ({branch.code})
@@ -683,7 +684,7 @@ export default function UsersPage() {
                   {(createMutation.isPending || updateMutation.isPending) && (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   )}
-                  {editingUser ? t("Update") : "Create User"}
+                  {editingUser ? t("Update") : t("Create User")}
                 </Button>
               </DialogFooter>
             </form>
@@ -695,13 +696,13 @@ export default function UsersPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>
               {users.find((u) => u.id === toggleUserId)?.isActive
-                ? "Deactivate User"
-                : "Activate User"}
+                ? t("Deactivate User")
+                : t("Activate User")}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {users.find((u) => u.id === toggleUserId)?.isActive
-                ? "This user will no longer be able to log in. You can reactivate them later."
-                : "This user will be able to log in and access the system again."}
+                ? t("This user will no longer be able to log in. You can reactivate them later.")
+                : t("This user will be able to log in and access the system again.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -722,9 +723,9 @@ export default function UsersPage() {
       <AlertDialog open={reset2faUserId !== null} onOpenChange={() => setReset2faUserId(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Reset Two-Factor Authentication</AlertDialogTitle>
+            <AlertDialogTitle>{t("Reset Two-Factor Authentication")}</AlertDialogTitle>
             <AlertDialogDescription>
-              This will disable 2FA for this user. They will need to set it up again if they want to use it.
+              {t("This will disable 2FA for this user. They will need to set it up again if they want to use it.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -741,10 +742,10 @@ export default function UsersPage() {
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>
-              Activity Log - {viewingUser?.firstName} {viewingUser?.lastName}
+              {t("Activity Log -")} {viewingUser?.firstName} {viewingUser?.lastName}
             </DialogTitle>
             <DialogDescription>
-              Recent actions performed by this user
+              {t("Recent actions performed by this user")}
             </DialogDescription>
           </DialogHeader>
           <div className="min-w-0 pr-4">
@@ -755,7 +756,7 @@ export default function UsersPage() {
             ) : userActivity.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground">
                 <Activity className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                <p>No activity recorded for this user</p>
+                <p>{t("No activity recorded for this user")}</p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -767,14 +768,14 @@ export default function UsersPage() {
                     <div className="flex-1">
                       <div className="flex items-center gap-2 mb-1">
                         <Badge className={getActivityBadge(log.action)}>
-                          {log.action}
+                          {serverText(log.action)}
                         </Badge>
                         <span className="text-sm text-muted-foreground">
-                          {log.entityType}
+                          {serverText(log.entityType)}
                         </span>
                       </div>
                       {log.details && (
-                        <p className="text-sm text-muted-foreground">{log.details}</p>
+                        <p className="text-sm text-muted-foreground">{serverText(log.details)}</p>
                       )}
                       <p className="text-xs text-muted-foreground mt-1">
                         {format(new Date(log.createdAt), "MMM d, yyyy 'at' h:mm a")}

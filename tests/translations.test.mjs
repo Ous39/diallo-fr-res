@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import ts from "typescript";
+
+const parse = file => ts.createSourceFile(file, fs.readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+const files = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => entry.isDirectory()
+  ? files(path.join(dir, entry.name)) : /\.tsx?$/.test(entry.name) ? [path.join(dir, entry.name)] : []);
+
+export function untranslated() {
+  const known = new Set();
+  for (const file of ["language", "interface-labels", "french-labels"]) {
+    const visit = node => {
+      if (ts.isPropertyAssignment(node) && ts.isStringLiteralLike(node.initializer)) known.add(node.name.text).add(node.initializer.text);
+      ts.forEachChild(node, visit);
+    };
+    visit(parse(`client/src/lib/${file}.ts`));
+  }
+  const missing = [];
+  for (const file of files("client/src")) {
+    const source = parse(file);
+    // These components carry both languages inline: t(french, english).
+    const literal = node => {
+      if (ts.isStringLiteralLike(node) && /[A-Za-z]{3}/.test(node.text) && !known.has(node.text)) missing.push(`${file}|${node.text}`);
+      else if (ts.isConditionalExpression(node)) { literal(node.whenTrue); literal(node.whenFalse); }
+    };
+    const visit = node => {
+      if (ts.isCallExpression(node) && node.expression.getText(source) === "t" && node.arguments.length === 1) literal(node.arguments[0]);
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+  return [...new Set(missing)];
+}
+
+test("every interface text exists in French and in English", () => assert.deepEqual(untranslated(), []));

@@ -77,7 +77,7 @@ export default function LoginPage() {
     } catch (error: any) {
       console.error("Login error:", error);
       // Clean the error message to remove JSON string if present
-      let errorMessage = error.message || "Invalid email or password";
+      let errorMessage = error.message || t("Invalid email or password");
 
       // Check if error message contains JSON string like: 401: {"message":"Invalid email or password"}
       if (errorMessage.includes('{') && errorMessage.includes('}')) {
@@ -122,8 +122,8 @@ export default function LoginPage() {
     if (twoFactorCode.length !== 6) {
       toast({
         variant: "destructive",
-        title: "Invalid Code",
-        description: "Please enter a 6-digit verification code",
+        title: t("Invalid Code"),
+        description: t("Please enter a 6-digit verification code"),
       });
       return;
     }
@@ -135,7 +135,7 @@ export default function LoginPage() {
     } catch (error: any) {
       console.error("2FA verification error:", error);
       // Clean the error message for 2FA too
-      let errorMessage = error.message || "Invalid verification code";
+      let errorMessage = error.message || t("Invalid verification code");
 
       if (errorMessage.includes('{') && errorMessage.includes('}')) {
         try {
@@ -157,7 +157,7 @@ export default function LoginPage() {
 
       toast({
         variant: "destructive",
-        title: "Verification Failed",
+        title: t("Verification Failed"),
         description: errorMessage,
       });
       setTwoFactorCode("");
@@ -273,11 +273,11 @@ export default function LoginPage() {
                 name="email"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>E-mail</FormLabel>
+                    <FormLabel>{t("E-mail")}</FormLabel>
                     <FormControl>
                       <Input
                         type="email"
-                        placeholder="you@example.com"
+                        placeholder={t("you@example.com")}
                         autoComplete="email"
                         data-testid="input-email"
                         {...field}

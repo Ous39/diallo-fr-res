@@ -12,9 +12,9 @@ export default function NotFound() {
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary">
             <SearchX className="h-8 w-8" />
           </div>
-          <CardTitle className="text-2xl">Page not found</CardTitle>
+          <CardTitle className="text-2xl">{t("Page not found")}</CardTitle>
           <CardDescription className="text-base">
-            This page does not exist, or it may have been moved. Use the dashboard to continue safely.
+            {t("This page does not exist, or it may have been moved. Use the dashboard to continue safely.")}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3 sm:flex-row sm:justify-center">

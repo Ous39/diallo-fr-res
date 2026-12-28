@@ -128,9 +128,9 @@ function formatPaymentDate(value: string | Date | null | undefined) {
 }
 
 const paymentSchema = z.object({
-  supplierId: z.string().min(1, "Supplier is required"),
-  amount: z.string().min(1, "Amount is required"),
-  paymentMethod: z.string().min(1, "Payment method is required"),
+  supplierId: z.string().min(1, t("Supplier is required")),
+  amount: z.string().min(1, t("Amount is required")),
+  paymentMethod: z.string().min(1, t("Payment method is required")),
   referenceNumber: z.string().optional(),
   notes: z.string().optional(),
 });
@@ -219,14 +219,14 @@ export default function CreditorsPage() {
       const supplier = selectableCreditors.find((c) => c.id.toString() === data.supplierId);
 
       if (!supplier) {
-        throw new Error("Selected supplier not found");
+        throw new Error(t("Selected supplier not found"));
       }
 
       const amount = parseFloat(data.amount || "0");
       const currentBalance = parseFloat(supplier.currentBalance || "0") || 0;
 
       if (!amount || amount <= 0) {
-        throw new Error("Payment amount must be greater than 0");
+        throw new Error(t("Payment amount must be greater than 0"));
       }
 
       if (amount > currentBalance) {
@@ -253,12 +253,12 @@ export default function CreditorsPage() {
         referenceNumber: "",
         notes: "",
       });
-      toast({ title: "Payment recorded successfully" });
+      toast({ title: t("Payment recorded successfully") });
     },
     onError: (error: any) => {
       toast({
         variant: "destructive",
-        title: "Failed to record payment",
+        title: t("Failed to record payment"),
         description: error.message,
       });
     },
@@ -472,7 +472,7 @@ export default function CreditorsPage() {
             <HandCoins className="mb-4 h-16 w-16 text-muted-foreground/50" />
             <h3 className="mb-2 text-lg font-medium">{t("Aucune dette fournisseur")}</h3>
             <p className="mb-4 text-sm text-muted-foreground">
-              You can add suppliers first, then record supplier credit and payments here.
+              {t("You can add suppliers first, then record supplier credit and payments here.")}
             </p>
             <Button asChild variant="outline">
               <Link href="/suppliers">{t("Voir les fournisseurs")}</Link>
@@ -592,7 +592,7 @@ export default function CreditorsPage() {
                               }
                             >
                               <History className="mr-1 h-4 w-4" />
-                              {isExpanded ? "Hide" : "Show"}
+                              {isExpanded ? t("Hide") : t("Show")}
                               {isExpanded ? (
                                 <ChevronUp className="ml-1 h-4 w-4" />
                               ) : (
@@ -669,7 +669,7 @@ export default function CreditorsPage() {
           <DialogHeader>
             <DialogTitle>{t("Payer un fournisseur")}</DialogTitle>
             <DialogDescription>
-              Record a payment made to a supplier and reduce the outstanding balance.
+              {t("Record a payment made to a supplier and reduce the outstanding balance.")}
             </DialogDescription>
           </DialogHeader>
 
@@ -690,7 +690,7 @@ export default function CreditorsPage() {
                       <SelectContent>
                         {selectableCreditors.length === 0 ? (
                           <div className="px-3 py-2 text-sm text-muted-foreground">
-                            No suppliers with outstanding balances
+                            {t("No suppliers with outstanding balances")}
                           </div>
                         ) : (
                           selectableCreditors.map((creditor) => (
@@ -775,7 +775,7 @@ export default function CreditorsPage() {
                     <FormLabel>{t("Référence (facultatif)")}</FormLabel>
                     <FormControl>
                       <Input
-                        placeholder="Transaction ID, cheque number, etc."
+                        placeholder={t("Transaction ID, cheque number, etc.")}
                         data-testid="input-creditor-reference"
                         {...field}
                       />
@@ -793,7 +793,7 @@ export default function CreditorsPage() {
                     <FormLabel>{t("Notes (facultatif)")}</FormLabel>
                     <FormControl>
                       <Textarea
-                        placeholder="Add any notes about this payment..."
+                        placeholder={t("Add any notes about this payment...")}
                         className="resize-none"
                         data-testid="input-creditor-notes"
                         {...field}

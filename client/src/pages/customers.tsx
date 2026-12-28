@@ -57,11 +57,11 @@ export default function CustomersPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/customers"] });
-      toast({ title: "Customer deleted successfully" });
+      toast({ title: t("Customer deleted successfully") });
       setDeleteId(null);
     },
     onError: () => {
-      toast({ variant: "destructive", title: "Failed to delete customer" });
+      toast({ variant: "destructive", title: t("Failed to delete customer") });
     },
   });
 
@@ -133,7 +133,7 @@ export default function CustomersPage() {
             <SelectItem value="all">{t("Tous les types")}</SelectItem>
             <SelectItem value="retail">{t("Détail")}</SelectItem>
             <SelectItem value="wholesale">{t("Gros")}</SelectItem>
-            <SelectItem value="restaurant">Restaurant</SelectItem>
+            <SelectItem value="restaurant">{t("Restaurant")}</SelectItem>
             <SelectItem value="hotel">{t("Hotel")}</SelectItem>
             <SelectItem value="other">{t("Autre")}</SelectItem>
           </SelectContent>
@@ -249,9 +249,9 @@ export default function CustomersPage() {
       <AlertDialog open={deleteId !== null} onOpenChange={() => setDeleteId(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Customer</AlertDialogTitle>
+            <AlertDialogTitle>{t("Delete Customer")}</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete this customer? This action cannot be undone.
+              {t("Are you sure you want to delete this customer? This action cannot be undone.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

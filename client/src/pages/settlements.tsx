@@ -1,3 +1,4 @@
+import { serverText } from "@/lib/server-text";
 import { preferences } from "@/lib/preferences";
 import { cashAmount, cashDifference, previousRange, inPeriod } from "@shared/reporting";
 import { useActionAccess } from "@/lib/action-permissions";
@@ -411,7 +412,7 @@ export default function SettlementsPage() {
       const response = await fetch(`/api/settlements?${baseQueryParams}`, { credentials: "include" });
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.message || t("Failed to fetch settlements"));
+        throw new Error(errorData.message ? serverText(errorData.message) : t("Failed to fetch settlements"));
       }
       const data = await response.json();
       if (!data?.sales || !data?.expenses || !data?.payments) throw new Error(t("Failed to fetch settlements"));
@@ -431,7 +432,7 @@ export default function SettlementsPage() {
       const response = await fetch(`/api/settlements/details?${baseQueryParams}`, { credentials: "include" });
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.message || t("Failed to fetch settlement details"));
+        throw new Error(errorData.message ? serverText(errorData.message) : t("Failed to fetch settlement details"));
       }
       return response.json();
     },
@@ -448,7 +449,7 @@ export default function SettlementsPage() {
       const response = await fetch(`/api/settlements/reconcile?${baseQueryParams}`, { credentials: "include" });
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.message || t("Failed to fetch reconciliation status"));
+        throw new Error(errorData.message ? serverText(errorData.message) : t("Failed to fetch reconciliation status"));
       }
       const data = await response.json();
       return data.status || data;
@@ -477,7 +478,7 @@ export default function SettlementsPage() {
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.message || t("Failed to fetch notes"));
+        throw new Error(errorData.message ? serverText(errorData.message) : t("Failed to fetch notes"));
       }
 
       const data = await response.json();
@@ -500,7 +501,7 @@ export default function SettlementsPage() {
       });
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
-        throw new Error(errorData.message || t("Failed to load advanced settlement summary"));
+        throw new Error(errorData.message ? serverText(errorData.message) : t("Failed to load advanced settlement summary"));
       }
       const data = await res.json();
       if (!data?.cashAccountability || !data?.totals) throw new Error(t("Failed to fetch settlements"));
@@ -522,7 +523,7 @@ export default function SettlementsPage() {
       });
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
-        throw new Error(errorData.message || t("Failed to load saved settlements"));
+        throw new Error(errorData.message ? serverText(errorData.message) : t("Failed to load saved settlements"));
       }
       return res.json();
     },
@@ -709,7 +710,7 @@ export default function SettlementsPage() {
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.message || t("Failed to save notes"));
+        throw new Error(errorData.message ? serverText(errorData.message) : t("Failed to save notes"));
       }
 
       await refetchNotes();
@@ -745,7 +746,7 @@ export default function SettlementsPage() {
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.message || t("Failed to reconcile"));
+        throw new Error(errorData.message ? serverText(errorData.message) : t("Failed to reconcile"));
       }
 
       await Promise.all([refetchReconciliation(), refetchSettlement()]);
@@ -831,7 +832,7 @@ export default function SettlementsPage() {
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.message || t("Failed to approve expenses"));
+        throw new Error(errorData.message ? serverText(errorData.message) : t("Failed to approve expenses"));
       }
 
       await Promise.all([refetchSettlement(), refetchAdvancedSummary(),

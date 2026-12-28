@@ -1,665 +1,126 @@
-import { preferences } from "@/lib/preferences";
-import { t } from "@/lib/language";
-import { useMemo, useState, useEffect } from "react";
-import {
-  HelpCircle,
-  Search,
-  LayoutDashboard,
-  Package,
-  Warehouse,
-  ArrowRightLeft,
-  Truck,
-  Users,
-  UserRound,
-  PhoneCall,
-  ShoppingCart,
-  CreditCard,
-  Receipt,
-  Scale,
-  ClipboardList,
-  BarChart3,
-  Coins,
-  ThumbsUp,
-  ThumbsDown,
-  Grid3x3,
-  List,
-  Maximize2,
-  Minimize2,
-  Clock,
-  Bookmark,
-  Filter,
-  Star,
-  Sparkles,
-  XCircle,
-} from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useMemo, useState } from "react";
+import { Link } from "wouter";
+import { BarChart3, ClipboardList, CreditCard, HelpCircle, Package, Receipt, Scale, Search, ShoppingCart, Truck, UserRound, Users, Warehouse } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
-import { Badge } from "@/components/ui/badge";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
-import { Separator } from "@/components/ui/separator";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { useToast } from "@/hooks/use-toast";
+import { Input } from "@/components/ui/input";
+import { language, t } from "@/lib/language";
+import { usePageAccess } from "@/lib/page-permissions";
 
-// Extended help item with category
-type HelpItem = {
-  id: string;
-  title: string;
-  icon: any;
-  description: string;
-  purpose: string;
-  actions: string[];
-  steps: string[];
-  tips: string[];
-  category: string;
-};
+type Text = [french: string, english: string];
+interface Topic { path: string; icon: typeof Package; title: Text; summary: Text; steps: Text[]; note?: Text }
 
-const helpItems: HelpItem[] = [
-  {
-    id: "dashboard",
-    title: t("Tableau de bord"),
-    icon: LayoutDashboard,
-    description: "View your business summary at a glance.",
-    purpose: "The dashboard helps users quickly see sales, stock, payments, orders, and alerts.",
-    actions: ["View key business totals", "Check low stock alerts", "Monitor recent activity"],
+const topics: Topic[] = [
+  { path: "/sales/new", icon: ShoppingCart, title: ["Faire une vente", "Make a sale"],
+    summary: ["Encaisser un client à la caisse.", "Serve a customer at the counter."],
     steps: [
-      "Open Dashboard from the main menu",
-      "Review summary cards",
-      "Check alerts and recent transactions",
+      ["Touchez un article, cherchez son nom ou scannez son code-barres.", "Tap an item, search for its name or scan its barcode."],
+      ["Vérifiez les quantités et la remise dans le panier.", "Check quantities and discount in the cart."],
+      ["Choisissez le mode de paiement et le montant reçu.", "Choose the payment method and the amount received."],
+      ["Validez, rendez la monnaie affichée, puis imprimez ou partagez le reçu.", "Confirm, give the change shown, then print or share the receipt."],
     ],
-    tips: [
-      "Use the dashboard daily to monitor business performance",
-      "Pay attention to low stock and pending balances",
-    ],
-    category: "Overview",
-  },
-  {
-    id: "products",
-    title: t("Produits"),
-    icon: Package,
-    description: "Manage all products in the system.",
-    purpose: "Products are the items your business sells or stores in inventory.",
-    actions: ["Add new products", "Edit product details", "Set pricing and stock thresholds"],
+    note: ["F2 : rechercher · F4 : client · F8 : mettre en attente · F9 : valider.", "F2: search · F4: customer · F8: hold · F9: confirm."] },
+  { path: "/orders", icon: ClipboardList, title: ["Traiter une commande", "Handle an order"],
+    summary: ["Commandes en ligne ou préparées au comptoir.", "Online orders or orders prepared at the counter."],
     steps: [
-      "Go to Products",
-      "Click Add Product",
-      "Enter name, SKU, prices, and unit",
-      "Save the product",
+      ["Ouvrez la commande ou scannez son QR.", "Open the order or scan its QR code."],
+      ["Vérifiez les articles et encaissez : la commande devient une vente.", "Check the items and take payment: the order becomes a sale."],
+      ["Après le paiement complet, confirmez la remise au client.", "Once fully paid, confirm the pickup."],
     ],
-    tips: ["Always use a unique SKU", "Set a low stock threshold for alerts"],
-    category: "Inventory",
-  },
-  {
-    id: "inventory",
-    title: t("Inventaire"),
-    icon: Warehouse,
-    description: "Track inventory batches and stock quantities.",
-    purpose: "Inventory helps users record incoming stock, monitor remaining stock, and manage expiry dates.",
-    actions: ["Add inventory batches", "Track remaining quantity", "Monitor batch cost and expiry"],
+    note: ["Le stock diminue à l’encaissement, pas à la création de la commande.", "Stock goes down when payment is taken, not when the order is created."] },
+  { path: "/payments", icon: CreditCard, title: ["Encaisser un solde", "Collect a balance"],
+    summary: ["Enregistrer un paiement sur une facture impayée.", "Record a payment on an unpaid invoice."],
     steps: [
-      "Go to Inventory",
-      "Click Add Stock",
-      "Choose product and supplier",
-      "Enter quantity, cost, and payment details",
-      "Save batch",
-    ],
-    tips: [
-      "Use correct quantity and cost values",
-      "Review expiry dates carefully for perishable products",
-    ],
-    category: "Inventory",
-  },
-  {
-    id: "suppliers",
-    title: t("Fournisseurs"),
-    icon: Truck,
-    description: "Manage supplier records and purchase relationships.",
-    purpose: "Suppliers are the businesses or people you receive products from.",
-    actions: ["Add suppliers", "Edit contact details", "Track supplier balances"],
-    steps: ["Go to Suppliers", "Click Add Supplier", "Enter contact information", "Save record"],
-    tips: ["Keep supplier phone numbers correct", "Link supplier stock to improve tracking"],
-    category: "Purchasing",
-  },
-  {
-    id: "creditors",
-    title: t("Dettes fournisseurs"),
-    icon: Receipt,
-    description: "Track what your business owes suppliers.",
-    purpose: "Creditors helps users know unpaid supplier balances and purchase obligations.",
-    actions: ["View outstanding supplier balances", "Track unpaid batches", "Monitor supplier payments"],
+      ["Choisissez la facture du client.", "Choose the customer’s invoice."],
+      ["Saisissez le montant et la référence si ce n’est pas des espèces.", "Enter the amount, and the reference if it is not cash."],
+    ] },
+  { path: "/products", icon: Package, title: ["Ajouter un produit", "Add a product"],
+    summary: ["Prix, photo, code-barres et unités de vente.", "Price, photo, barcode and selling units."],
     steps: [
-      "Go to Creditors",
-      "Review supplier balance list",
-      "Check unpaid batches and payment history",
-    ],
-    tips: ["Pay suppliers on time to keep balances healthy", "Use supplier payments to reduce outstanding debt"],
-    category: "Finance",
-  },
-  {
-    id: "debtors",
-    title: t("Créances clients"),
-    icon: UserRound,
-    description: "Track customers who still owe money.",
-    purpose: "Debtors helps users monitor unpaid customer balances and outstanding invoices.",
-    actions: ["View debtors list", "Track invoice balances", "Follow customer payment history"],
-    steps: ["Go to Debtors", "Review customer balances", "Check unpaid invoices and payments"],
-    tips: ["Follow up on overdue payments early", "Record payments correctly to reduce balances"],
-    category: "Finance",
-  },
-  {
-    id: "customers",
-    title: t("Clients"),
-    icon: Users,
-    description: "Manage customer records and balances.",
-    purpose: "Customers are the people or businesses that buy your products or services.",
-    actions: ["Add customers", "Edit customer details", "Track balances and history"],
-    steps: ["Go to Customers", "Click Add Customer", "Enter name and contact details", "Save the customer"],
-    tips: ["Use correct phone numbers for follow-ups", "Assign credit carefully"],
-    category: "CRM",
-  },
-  {
-    id: "follow-ups",
-    title: t("Suivis"),
-    icon: PhoneCall,
-    description: "Track customer reminders and pending actions.",
-    purpose: "Follow-ups help users manage customer communication and business reminders.",
-    actions: ["Create follow-up tasks", "Set due dates", "Mark items completed"],
-    steps: ["Go to Follow-ups", "Add a new follow-up", "Choose customer and due date", "Save and review later"],
-    tips: ["Use follow-ups for unpaid debtors and pending orders", "Keep notes short and clear"],
-    category: "CRM",
-  },
-  {
-    id: "sales",
-    title: t("Ventes"),
-    icon: ShoppingCart,
-    description: "Create and manage sales transactions.",
-    purpose: "Sales records what products were sold, to whom, and how much was paid.",
-    actions: ["Create sales", "Add sale items", "Track balances"],
-    steps: ["Go to Sales", "Click New Sale", "Select customer", "Add products and quantities", "Save the sale"],
-    tips: ["Check stock before selling", "Confirm payment status before saving"],
-    category: "Transactions",
-  },
-  {
-    id: "payments",
-    title: t("Paiements"),
-    icon: CreditCard,
-    description: "Record money received from customers.",
-    purpose: "Payments reduces customer balances and keeps sale accounts up to date.",
-    actions: ["Record payments", "Choose payment method", "Link payments to sales"],
-    steps: ["Go to Payments", "Choose customer or sale", "Enter amount and method", "Save the payment"],
-    tips: ["Make sure payment is linked to the correct sale", "Double-check amount before saving"],
-    category: "Transactions",
-  },
-  {
-    id: "expenses",
-    title: t("Dépenses"),
-    icon: Receipt,
-    description: "Track business spending.",
-    purpose: "Expenses helps users record money spent by the business.",
-    actions: ["Add expenses", "Review expense history", "Approve expenses if needed"],
-    steps: ["Go to Expenses", "Click Add Expense", "Enter description and amount", "Save record"],
-    tips: ["Use clear descriptions", "Separate personal and business expenses"],
-    category: "Finance",
-  },
-  {
-    id: "settlements",
-    title: t("Clôtures de caisse"),
-    icon: Scale,
-    description: "Review business financial reconciliation.",
-    purpose: "Settlements helps admin compare sales, payments, expenses, debtors, and creditors.",
-    actions: ["Review financial summary", "Check transaction details", "Save and approve settlements"],
+      ["Choisissez la plus petite unité vendue comme unité de stock (pièce, mètre…).", "Choose the smallest unit you sell as the stock unit (piece, metre…)."],
+      ["Ajoutez les autres façons de vendre, par exemple un carton de 12.", "Add the other ways you sell it, for example a box of 12."],
+      ["Fixez le seuil d’alerte de stock.", "Set the low-stock alert level."],
+    ] },
+  { path: "/inventory", icon: Warehouse, title: ["Recevoir du stock", "Receive stock"],
+    summary: ["Chaque livraison crée un lot avec son prix d’achat.", "Each delivery creates a batch with its own cost."],
     steps: [
-      "Go to Settlements",
-      "Review overview and transaction details",
-      "Check balances and notes",
-      "Save or approve settlement if allowed",
+      ["Choisissez le produit, la quantité et le coût.", "Choose the product, quantity and cost."],
+      ["Choisissez le fournisseur si une partie reste à payer.", "Choose the supplier if part of it is still owed."],
     ],
-    tips: ["Settlements should be reviewed daily or weekly", "Only admin should approve final settlement records"],
-    category: "Finance",
-  },
-  {
-    id: "reports",
-    title: t("Rapports"),
-    icon: BarChart3,
-    description: "View analytics across business modules.",
-    purpose: "Reports gives business insights from sales, orders, inventory, creditors, debtors, payments, and expenses.",
-    actions: ["View totals and charts", "Compare modules", "Review trends and summaries"],
-    steps: ["Go to Reports", "Choose the tab you want", "Review totals, tables, and charts"],
-    tips: ["Use Reports for management decisions", "Compare payments, expenses, and debt for better planning"],
-    category: "Analytics",
-  },
-  {
-    id: "currency",
-    title: "Devises",
-    icon: Coins,
-    description: "Manage exchange rates and currency settings.",
-    purpose: "Currency helps users work with multiple currencies and updated rates.",
-    actions: ["View rates", "Update currency records", "Use conversions in business logic"],
-    steps: ["Go to Currency", "Review current rates", "Update values if needed"],
-    tips: ["Always confirm base and target currency", "Keep exchange rates updated"],
-    category: "Settings",
-  },
+    note: ["Les plus anciens lots sont vendus en premier.", "The oldest batches are sold first."] },
+  { path: "/warehouse", icon: Truck, title: ["Corriger le stock", "Correct the stock"],
+    summary: ["Casse, retour, perte ou erreur de comptage.", "Damage, return, loss or counting mistake."],
+    steps: [
+      ["Choisissez le type de mouvement, le produit et la quantité.", "Choose the movement type, product and quantity."],
+      ["Indiquez le motif.", "Give the reason."],
+    ] },
+  { path: "/customers", icon: Users, title: ["Clients et crédit", "Customers and credit"],
+    summary: ["Coordonnées, limite de crédit et historique.", "Contact details, credit limit and history."],
+    steps: [
+      ["Créez le client avec son téléphone.", "Create the customer with a phone number."],
+      ["Fixez une limite de crédit avant de vendre à crédit.", "Set a credit limit before selling on credit."],
+    ] },
+  { path: "/debtors", icon: UserRound, title: ["Suivre les dettes des clients", "Follow customer debts"],
+    summary: ["Factures impayées et autres dettes.", "Unpaid invoices and other debts."],
+    steps: [["Ouvrez le client, puis enregistrez son paiement.", "Open the customer, then record the payment."]] },
+  { path: "/creditors", icon: Truck, title: ["Payer un fournisseur", "Pay a supplier"],
+    summary: ["Ce que la boutique doit aux fournisseurs.", "What the shop owes its suppliers."],
+    steps: [["Choisissez le fournisseur et enregistrez le paiement : le plus ancien achat est réglé d’abord.", "Choose the supplier and record the payment: the oldest purchase is settled first."]] },
+  { path: "/expenses", icon: Receipt, title: ["Enregistrer une dépense", "Record an expense"],
+    summary: ["Transport, factures, fournitures…", "Transport, bills, supplies…"],
+    steps: [
+      ["Saisissez la catégorie, le montant et la description.", "Enter the category, amount and description."],
+      ["Une personne autorisée doit l’approuver avant la clôture.", "Someone with permission must approve it before the cash-up."],
+    ] },
+  { path: "/settlements", icon: Scale, title: ["Clôturer la caisse", "Close the till"],
+    summary: ["Comparer l’argent compté à l’argent attendu.", "Compare counted cash with expected cash."],
+    steps: [
+      ["Choisissez la date, la boutique et l’employé.", "Choose the date, branch and staff member."],
+      ["Saisissez le fonds initial et les espèces comptées.", "Enter the opening float and the cash counted."],
+      ["Expliquez tout écart, puis envoyez pour approbation.", "Explain any difference, then submit for approval."],
+    ],
+    note: ["Après approbation, les paiements et dépenses de la période sont verrouillés.", "After approval, the payments and expenses of that period are locked."] },
+  { path: "/reports", icon: BarChart3, title: ["Lire les rapports", "Read the reports"],
+    summary: ["Ventes, bénéfices, stock et dettes.", "Sales, profit, stock and debts."],
+    steps: [["Choisissez la période et la boutique, puis exportez si besoin.", "Choose the period and branch, then export if needed."]],
+    note: ["Bénéfice = ventes − coût des marchandises − dépenses approuvées.", "Profit = sales − cost of goods − approved expenses."] },
 ];
 
-// Helper: highlight matching text
-function highlightText(text: string, query: string) {
-  if (!query.trim()) return text;
-  const regex = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
-  const parts = text.split(regex);
-  return parts.map((part, i) =>
-    regex.test(part) ? <mark key={i} className="bg-yellow-200 dark:bg-yellow-800/50 rounded px-0.5">{part}</mark> : part
+const say = (text: Text) => text[language === "fr" ? 0 : 1];
+const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+function TopicCard({ topic }: { topic: Topic }) {
+  const { canAccess } = usePageAccess(topic.path.replace(/\/new$/, ""));
+  if (!canAccess) return null;
+  const Icon = topic.icon;
+  return (
+    <details className="rounded-xl border bg-card p-4" data-testid={`help-${topic.path}`}>
+      <summary className="flex min-h-11 cursor-pointer items-center gap-3">
+        <Icon className="h-5 w-5 shrink-0 text-primary" aria-hidden />
+        <span><strong className="block">{say(topic.title)}</strong><span className="text-sm text-muted-foreground">{say(topic.summary)}</span></span>
+      </summary>
+      <ol className="mt-3 list-decimal space-y-2 pl-6 text-sm">{topic.steps.map(step => <li key={step[1]}>{say(step)}</li>)}</ol>
+      {topic.note && <p className="mt-3 rounded-lg bg-muted p-3 text-sm">{say(topic.note)}</p>}
+      <Link href={topic.path} className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-primary underline">{say(["Ouvrir cette page", "Open this page"])}</Link>
+    </details>
   );
 }
 
 export default function HelpPage() {
-  const { toast } = useToast();
   const [search, setSearch] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<string>("all");
-  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
-  const [expandedAll, setExpandedAll] = useState(false);
-  const [recentTopics, setRecentTopics] = useState<string[]>([]);
-  const [bookmarkedTopics, setBookmarkedTopics] = useState<string[]>([]);
-  const [helpfulFeedback, setHelpfulFeedback] = useState<Record<string, boolean | null>>({});
-
-  // Load saved data from localStorage
-  useEffect(() => {
-    const storedRecent = preferences.getItem("help-recent-topics");
-    if (storedRecent) setRecentTopics(JSON.parse(storedRecent));
-    const storedBookmarks = preferences.getItem("help-bookmarked-topics");
-    if (storedBookmarks) setBookmarkedTopics(JSON.parse(storedBookmarks));
-    const storedFeedback = preferences.getItem("help-feedback");
-    if (storedFeedback) setHelpfulFeedback(JSON.parse(storedFeedback));
-  }, []);
-
-  // Save recent topics when changed
-  const addRecentTopic = (id: string) => {
-    const updated = [id, ...recentTopics.filter(t => t !== id)].slice(0, 5);
-    setRecentTopics(updated);
-    preferences.setItem("help-recent-topics", JSON.stringify(updated));
-  };
-
-  const clearRecentTopics = () => {
-    setRecentTopics([]);
-    preferences.setItem("help-recent-topics", "[]");
-    toast({ title: "Recent topics cleared", description: "Your recent history has been reset." });
-  };
-
-  // Bookmark management
-  const toggleBookmark = (id: string) => {
-    const updated = bookmarkedTopics.includes(id)
-      ? bookmarkedTopics.filter(b => b !== id)
-      : [...bookmarkedTopics, id];
-    setBookmarkedTopics(updated);
-    preferences.setItem("help-bookmarked-topics", JSON.stringify(updated));
-    toast({
-      title: updated.includes(id) ? "Bookmarked" : "Removed from bookmarks",
-      description: updated.includes(id) ? "Added to your favorites." : "Removed from your favorites.",
-    });
-  };
-
-  const saveFeedback = (id: string, helpful: boolean) => {
-    const updated = { ...helpfulFeedback, [id]: helpful };
-    setHelpfulFeedback(updated);
-    preferences.setItem("help-feedback", JSON.stringify(updated));
-    toast({
-      title: helpful ? "Thanks for the feedback!" : "We'll improve this topic",
-      description: helpful ? "Glad it was helpful." : "Sorry it wasn't helpful. We'll review it.",
-    });
-  };
-
-  // Categories derived from helpItems
-  const categories = useMemo(() => {
-    const cats = new Set(helpItems.map(item => item.category));
-    return ["all", ...Array.from(cats).sort()];
-  }, []);
-
-  const filteredItems = useMemo(() => {
-    let items = helpItems;
-    const term = search.trim().toLowerCase();
-    if (term) {
-      items = items.filter(
-        (item) =>
-          item.title.toLowerCase().includes(term) ||
-          item.description.toLowerCase().includes(term) ||
-          item.purpose.toLowerCase().includes(term) ||
-          item.actions.some((a) => a.toLowerCase().includes(term)) ||
-          item.steps.some((s) => s.toLowerCase().includes(term)) ||
-          item.tips.some((t) => t.toLowerCase().includes(term))
-      );
-    }
-    if (selectedCategory !== "all") {
-      items = items.filter((item) => item.category === selectedCategory);
-    }
-    return items;
-  }, [search, selectedCategory]);
-
-  // Recent and bookmarked items
-  const recentItems = recentTopics
-    .map(id => helpItems.find(item => item.id === id))
-    .filter(Boolean) as HelpItem[];
-  const bookmarkedItems = bookmarkedTopics
-    .map(id => helpItems.find(item => item.id === id))
-    .filter(Boolean) as HelpItem[];
-
-  const clearSearch = () => setSearch("");
-
+  const found = useMemo(() => {
+    const term = plain(search.trim());
+    return topics.filter(topic => plain([topic.title, topic.summary, ...topic.steps, topic.note ?? ["", ""]].map(text => say(text as Text)).join(" ")).includes(term));
+  }, [search]);
   return (
-    <TooltipProvider>
-      <div className="space-y-6">
-        <PageHeader
-          title={t("Help Center")}
-          description={t("Find explanations and guidance for every part of the system")}
-        />
-        <Card className="bg-gradient-to-r from-primary/5 to-primary/10 border-primary/20">
-          <CardContent className="py-6 sm:py-8">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-primary/20">
-                  <Sparkles className="h-8 w-8 text-primary" />
-                </div>
-                <div>
-                  <h2 className="text-xl font-semibold">{t("Need help?")}</h2>
-                  <p className="text-sm text-muted-foreground">
-                    {t("Search topics, browse categories, or bookmark your favorites.")}
-                  </p>
-                </div>
-              </div>
-              <div className="relative w-full sm:w-72">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search help topics..."
-                  className="pl-9 pr-8"
-                />
-                {search && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="absolute right-1 top-1/2 -translate-y-1/2 h-6 w-6"
-                    onClick={clearSearch}
-                  >
-                    <XCircle className="h-4 w-4" />
-                  </Button>
-                )}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-medium">Categories:</span>
-              <div className="flex flex-wrap gap-2">
-                {categories.map((cat) => (
-                  <Button
-                    key={cat}
-                    variant={selectedCategory === cat ? "default" : "outline"}
-                    size="sm"
-                    className="capitalize"
-                    onClick={() => setSelectedCategory(cat)}
-                  >
-                    {cat === "all" ? t("All") : cat}
-                  </Button>
-                ))}
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setExpandedAll(!expandedAll)}
-                className="hidden sm:flex"
-              >
-                {expandedAll ? <Minimize2 className="mr-2 h-4 w-4" /> : <Maximize2 className="mr-2 h-4 w-4" />}
-                {expandedAll ? "Collapse All" : "Expand All"}
-              </Button>
-              <div className="flex items-center border rounded-md">
-                <Button
-                  variant={viewMode === "grid" ? "default" : "ghost"}
-                  size="sm"
-                  className="rounded-r-none"
-                  onClick={() => setViewMode("grid")}
-                >
-                  <Grid3x3 className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant={viewMode === "list" ? "default" : "ghost"}
-                  size="sm"
-                  className="rounded-l-none"
-                  onClick={() => setViewMode("list")}
-                >
-                  <List className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div className="flex-1">
-          {filteredItems.length === 0 ? (
-            <Card>
-              <CardContent className="flex flex-col items-center justify-center py-12">
-                <HelpCircle className="mb-4 h-12 w-12 text-muted-foreground/50" />
-                <p className="text-sm text-muted-foreground">No help topic matched your search.</p>
-                <Button variant="ghost" onClick={clearSearch} className="mt-2">Clear search</Button>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className={viewMode === "grid" ? "grid gap-4 md:grid-cols-2 xl:grid-cols-3" : "space-y-4"}>
-              {filteredItems.map((item) => {
-                const Icon = item.icon;
-                const isHelpful = helpfulFeedback[item.id];
-                const isBookmarked = bookmarkedTopics.includes(item.id);
-                return (
-                  <Card
-                    key={item.id}
-                    id={item.id}
-                    className="scroll-mt-20 transition-all hover:shadow-md group relative"
-                    onClick={() => addRecentTopic(item.id)}
-                  >
-                    <CardHeader className="pb-3">
-                      <CardTitle className="flex items-start justify-between gap-2 text-lg">
-                        <span className="flex items-center gap-2">
-                          <Icon className="h-5 w-5 text-primary shrink-0" />
-                          {search ? highlightText(item.title, search) : item.title}
-                        </span>
-                        <div className="flex items-center gap-1">
-                          <Badge variant="outline" className="capitalize text-xs">
-                            {item.category}
-                          </Badge>
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-7 w-7"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  toggleBookmark(item.id);
-                                }}
-                              >
-                                <Star className={`h-3.5 w-3.5 ${isBookmarked ? "fill-yellow-400 text-yellow-500" : ""}`} />
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              {isBookmarked ? "Remove from bookmarks" : "Add to bookmarks"}
-                            </TooltipContent>
-                          </Tooltip>
-                        </div>
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      <p className="text-sm text-muted-foreground">
-                        {search ? highlightText(item.description, search) : item.description}
-                      </p>
-
-                      <Accordion
-                        type="multiple"
-                        defaultValue={expandedAll ? ["purpose", "actions", "steps", "tips"] : []}
-                        value={expandedAll ? ["purpose", "actions", "steps", "tips"] : undefined}
-                      >
-                        <AccordionItem value="purpose">
-                          <AccordionTrigger>What is this page for?</AccordionTrigger>
-                          <AccordionContent>{item.purpose}</AccordionContent>
-                        </AccordionItem>
-                        <AccordionItem value="actions">
-                          <AccordionTrigger>What can users do here?</AccordionTrigger>
-                          <AccordionContent>
-                            <div className="flex flex-wrap gap-2">
-                              {item.actions.map((action, idx) => (
-                                <Badge key={idx} variant="secondary">
-                                  {action}
-                                </Badge>
-                              ))}
-                            </div>
-                          </AccordionContent>
-                        </AccordionItem>
-                        <AccordionItem value="steps">
-                          <AccordionTrigger>How to use it</AccordionTrigger>
-                          <AccordionContent>
-                            <ol className="list-decimal space-y-2 pl-5 text-sm">
-                              {item.steps.map((step, idx) => (
-                                <li key={idx}>{step}</li>
-                              ))}
-                            </ol>
-                          </AccordionContent>
-                        </AccordionItem>
-                        <AccordionItem value="tips">
-                          <AccordionTrigger>Tips</AccordionTrigger>
-                          <AccordionContent>
-                            <ul className="list-disc space-y-2 pl-5 text-sm">
-                              {item.tips.map((tip, idx) => (
-                                <li key={idx}>{tip}</li>
-                              ))}
-                            </ul>
-                          </AccordionContent>
-                        </AccordionItem>
-                      </Accordion>
-                      <div className="pt-2 border-t flex items-center justify-between">
-                        <span className="text-xs text-muted-foreground">Was this helpful?</span>
-                        <div className="flex gap-1">
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className={`h-7 w-7 p-0 ${isHelpful === true ? "text-green-600" : ""}`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  saveFeedback(item.id, true);
-                                }}
-                              >
-                                <ThumbsUp className="h-3.5 w-3.5" />
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>Yes, it helped</TooltipContent>
-                          </Tooltip>
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className={`h-7 w-7 p-0 ${isHelpful === false ? "text-red-600" : ""}`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  saveFeedback(item.id, false);
-                                }}
-                              >
-                                <ThumbsDown className="h-3.5 w-3.5" />
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>No, not helpful</TooltipContent>
-                          </Tooltip>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </div>
-          )}
-        </div>
-        {(bookmarkedItems.length > 0 || recentItems.length > 0) && (
-          <div className="grid gap-6 md:grid-cols-2 pt-6 border-t">
-            {bookmarkedItems.length > 0 && (
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="font-semibold flex items-center gap-2">
-                    <Star className="h-4 w-4" /> Bookmarks
-                  </h3>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-auto p-0 text-xs"
-                    onClick={() => {
-                      setBookmarkedTopics([]);
-                      preferences.setItem("help-bookmarked-topics", "[]");
-                      toast({ title: "Bookmarks cleared", description: "All bookmarks have been removed." });
-                    }}
-                  >
-                    Clear all
-                  </Button>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {bookmarkedItems.map((item) => (
-                    <Button
-                      key={item.id}
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        document.getElementById(item.id)?.scrollIntoView({ behavior: "smooth" });
-                      }}
-                    >
-                      {item.title}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            )}
-            {recentItems.length > 0 && (
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="font-semibold flex items-center gap-2">
-                    <Clock className="h-4 w-4" /> Recently viewed
-                  </h3>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-auto p-0 text-xs"
-                    onClick={clearRecentTopics}
-                  >{t("Clear")}</Button>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {recentItems.map((item) => (
-                    <Button
-                      key={item.id}
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        addRecentTopic(item.id);
-                        document.getElementById(item.id)?.scrollIntoView({ behavior: "smooth" });
-                      }}
-                    >
-                      {item.title}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-    </TooltipProvider>
+    <div className="space-y-6">
+      <PageHeader title={t("Help Center")} description={say(["Les tâches de tous les jours, étape par étape.", "Everyday tasks, step by step."])} />
+      <label className="relative block max-w-xl">
+        <span className="sr-only">{say(["Rechercher dans l’aide", "Search help"])}</span>
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+        <Input type="search" className="pl-9" value={search} onChange={event => setSearch(event.target.value)} placeholder={say(["Rechercher : remise, crédit, stock…", "Search: discount, credit, stock…"])} />
+      </label>
+      <div className="grid items-start gap-3 md:grid-cols-2">{found.map(topic => <TopicCard key={topic.path} topic={topic} />)}</div>
+      {!found.length && <p className="flex items-center gap-2 text-muted-foreground"><HelpCircle className="h-5 w-5" aria-hidden />{say(["Aucun résultat. Essayez un autre mot.", "No results. Try another word."])}</p>}
+    </div>
   );
 }

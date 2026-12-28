@@ -1,3 +1,4 @@
+import { t } from "@/lib/language";
 import { Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/lib/theme-context";
@@ -17,7 +18,7 @@ export function ThemeToggle() {
       ) : (
         <Sun className="h-5 w-5" />
       )}
-      <span className="sr-only">Toggle theme</span>
+      <span className="sr-only">{t("Toggle theme")}</span>
     </Button>
   );
 }

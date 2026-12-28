@@ -1,3 +1,4 @@
+import { frenchLabels } from "@/lib/french-labels";
 import { preferences } from "@/lib/preferences";
 import { setDefaultOptions } from "date-fns";
 import { fr as french, enGB } from "date-fns/locale";
@@ -807,8 +808,9 @@ const fr:Record<string,string>={
   "Paint": "Peinture",
   "Adhesives": "Colles"
 };
-const translated = new Map(Object.entries(language === "fr" ? extraFrench :
-  Object.fromEntries(Object.entries(extraFrench).map(([key, value]) => [value, key]))));
+const pairs = { ...frenchLabels, ...extraFrench };
+const translated = new Map(Object.entries(language === "fr" ? pairs :
+  Object.fromEntries(Object.entries(pairs).map(([key, value]) => [value, key]))));
 for (const [key, value] of Object.entries(language === "fr" ? fr : en)) translated.set(key, value);
 export const t = (s: string) => translated.get(s) ?? s;
 export function enumLabel(value?: string | null) {

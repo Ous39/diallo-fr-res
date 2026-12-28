@@ -184,9 +184,9 @@ export default function BranchesPage() {
     mutationFn: async () => {
       const name = form.name.trim();
       const code = normalizeCodePreview(form.code || form.name);
-      if (!name) throw new Error("Branch name is required");
-      if (!code) throw new Error("Branch code is required");
-      if (Number(form.openingFloat || 0) < 0) throw new Error("Opening float cannot be negative");
+      if (!name) throw new Error(t("Branch name is required"));
+      if (!code) throw new Error(t("Branch code is required"));
+      if (Number(form.openingFloat || 0) < 0) throw new Error(t("Opening float cannot be negative"));
 
       const method = editing ? "PATCH" : "POST";
       const url = editing ? `/api/shops/${editing.id}` : "/api/shops";
@@ -201,9 +201,9 @@ export default function BranchesPage() {
       setDialogOpen(false);
       setEditing(null);
       setForm(emptyForm);
-      toast({ title: editing ? "Branch updated" : "Branch created", description: "Branch setup and performance data refreshed." });
+      toast({ title: editing ? t("Branch updated") : t("Branch created"), description: t("Branch setup and performance data refreshed.") });
     },
-    onError: (error: any) => toast({ variant: "destructive", title: "Could not save branch", description: error.message }),
+    onError: (error: any) => toast({ variant: "destructive", title: t("Could not save branch"), description: error.message }),
   });
 
   const openCreate = () => {
@@ -385,20 +385,20 @@ export default function BranchesPage() {
         <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle>{editing ? t("Edit Branch") : t("Create Branch")}</DialogTitle>
-            <DialogDescription>Use short branch codes like SHOP1, SHOP2, MAIN, FARATO, or BANJUL. The code is used in reports and branch separation.</DialogDescription>
+            <DialogDescription>{t("Use short branch codes like SHOP1, SHOP2, MAIN, FARATO, or BANJUL. The code is used in reports and branch separation.")}</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2"><Label>Name *</Label><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value, code: editing ? form.code : normalizeCodePreview(e.target.value) })} placeholder="Shop 1" /></div>
-            <div className="space-y-2"><Label>Code *</Label><Input value={form.code} onChange={(e) => setForm({ ...form, code: normalizeCodePreview(e.target.value) })} placeholder="SHOP1" /></div>
-            <div className="space-y-2"><Label>{t("Emplacement")}</Label><Input value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="Banjul, Farato..." /></div>
+            <div className="space-y-2"><Label>{t("Name *")}</Label><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value, code: editing ? form.code : normalizeCodePreview(e.target.value) })} placeholder={t("Shop 1")} /></div>
+            <div className="space-y-2"><Label>{t("Code *")}</Label><Input value={form.code} onChange={(e) => setForm({ ...form, code: normalizeCodePreview(e.target.value) })} placeholder="SHOP1" /></div>
+            <div className="space-y-2"><Label>{t("Emplacement")}</Label><Input value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder={t("Banjul, Farato...")} /></div>
             <div className="space-y-2"><Label>{t("Téléphone")}</Label><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+220 ..." /></div>
-            <div className="space-y-2"><Label>{t("Responsable / superviseur")}</Label><Input value={form.managerName} onChange={(e) => setForm({ ...form, managerName: e.target.value })} placeholder="Branch manager name" /></div>
+            <div className="space-y-2"><Label>{t("Responsable / superviseur")}</Label><Input value={form.managerName} onChange={(e) => setForm({ ...form, managerName: e.target.value })} placeholder={t("Branch manager name")} /></div>
             <div className="space-y-2"><Label>{t("Fond de caisse initial")}</Label><Input type="number" min="0" step="0.01" value={form.openingFloat} onChange={(e) => setForm({ ...form, openingFloat: e.target.value })} /></div>
-            <div className="space-y-2 md:col-span-2"><Label>{t("Notes")}</Label><Textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Branch instructions, cash control notes, stock location details..." /></div>
+            <div className="space-y-2 md:col-span-2"><Label>{t("Notes")}</Label><Textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder={t("Branch instructions, cash control notes, stock location details...")} /></div>
             <div className="md:col-span-2 rounded-lg border p-4 flex items-center justify-between">
               <div>
                 <Label className="text-base">{t("Boutique active")}</Label>
-                <p className="text-sm text-muted-foreground">Inactive branches stay in reports but should not be used for new day-to-day transactions.</p>
+                <p className="text-sm text-muted-foreground">{t("Inactive branches stay in reports but should not be used for new day-to-day transactions.")}</p>
               </div>
               <Switch checked={form.isActive} onCheckedChange={(checked) => setForm({ ...form, isActive: checked })} disabled={!!editing?.isDefault} />
             </div>
@@ -425,14 +425,14 @@ export default function BranchesPage() {
               </div>
               <Separator />
               <div className="grid gap-3 text-sm md:grid-cols-2">
-                <div className="flex items-center gap-2"><MapPin className="h-4 w-4 text-muted-foreground" /> {viewing.location || "No location"}</div>
-                <div className="flex items-center gap-2"><Phone className="h-4 w-4 text-muted-foreground" /> {viewing.phone || "No phone"}</div>
-                <div className="flex items-center gap-2"><UserRound className="h-4 w-4 text-muted-foreground" /> {viewing.managerName || "No manager assigned"}</div>
-                <div className="flex items-center gap-2"><Bell className="h-4 w-4 text-muted-foreground" /> {viewing.notificationCount || 0} notifications</div>
+                <div className="flex items-center gap-2"><MapPin className="h-4 w-4 text-muted-foreground" /> {viewing.location || t("No location")}</div>
+                <div className="flex items-center gap-2"><Phone className="h-4 w-4 text-muted-foreground" /> {viewing.phone || t("No phone")}</div>
+                <div className="flex items-center gap-2"><UserRound className="h-4 w-4 text-muted-foreground" /> {viewing.managerName || t("No manager assigned")}</div>
+                <div className="flex items-center gap-2"><Bell className="h-4 w-4 text-muted-foreground" /> {viewing.notificationCount || 0} {t("notifications")}</div>
               </div>
               <div className="rounded-lg bg-muted p-4 text-sm">
                 <div className="font-medium mb-1">{t("Notes")}</div>
-                <p className="text-muted-foreground whitespace-pre-wrap">{viewing.notes || "No notes saved for this branch."}</p>
+                <p className="text-muted-foreground whitespace-pre-wrap">{viewing.notes || t("No notes saved for this branch.")}</p>
               </div>
               <DialogFooter>
                 <Button variant="outline" onClick={() => setViewing(null)}>{t("Fermer")}</Button>

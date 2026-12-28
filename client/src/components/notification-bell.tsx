@@ -1,3 +1,5 @@
+import { serverText } from "@/lib/server-text";
+import { t } from "@/lib/language";
 import { useRef, useState } from "react";
 import { Link } from "wouter";
 import { Bell, CheckCheck, ChevronRight, ClipboardList, ReceiptText, Volume2, VolumeX } from "lucide-react";
@@ -42,11 +44,11 @@ export function NotificationBell() {
           </span>}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" collisionPadding={8} aria-label="Notifications"
+      <PopoverContent align="end" collisionPadding={8} aria-label={t("Notifications")}
         onCloseAutoFocus={e=>{if(openingDocument.current)e.preventDefault();}}
         className="w-[min(24rem,calc(100vw-1rem))] max-h-[min(34rem,var(--radix-popover-content-available-height))] flex flex-col overflow-hidden rounded-xl p-0">
         <div className="flex items-center justify-between gap-2 px-4 py-3">
-          <h2 className="font-semibold">Notifications</h2>
+          <h2 className="font-semibold">{t("Notifications")}</h2>
           <Button variant="outline" size="sm" className="px-2 text-xs" aria-pressed={enabled} onClick={toggle} data-testid="notification-sound">
             {enabled?<Volume2/>:<VolumeX/>}
             {fr?(enabled?"Son activé":"Son coupé"):(enabled?"Sound on":"Muted")}
@@ -83,10 +85,10 @@ export function NotificationBell() {
               }}>
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border bg-card text-brand"><Icon size={18}/></span>
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                <span className="block text-sm font-semibold">{alert.title}
+                <span className="block text-sm font-semibold">{serverText(alert.title)}
                   {!alert.isReadByUser && <span className="inline-block ml-2 w-2 h-2 rounded-full bg-primary"/>}
                 </span>
-                <span className="block text-xs text-muted-foreground mt-1">{alert.message}</span>
+                <span className="block text-xs text-muted-foreground mt-1">{serverText(alert.message)}</span>
                 <span className="block mt-1 text-xs text-muted-foreground">{formatDistanceToNow(new Date(alert.createdAt),{addSuffix:true,locale:fr?french:undefined})}</span>
               </span>
               {destination && <ChevronRight className="text-brand shrink-0" size={16}/>}

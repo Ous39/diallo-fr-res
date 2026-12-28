@@ -1,3 +1,4 @@
+import { useActionAccess } from "@/lib/action-permissions";
 import { RecordsPager } from "@/components/records-pager";
 import { useResultsStart } from "@/hooks/use-results-start";
 import { enumLabel, t } from "@/lib/language";
@@ -164,12 +165,12 @@ const paymentMethods = [
 
 
 const manualDebtTypes = [
-  { value: "cash_loan", label: "Cash Loan" },
-  { value: "product_loan", label: "Product Loan" },
-  { value: "advance", label: "Advance" },
-  { value: "salary_advance", label: "Salary Advance" },
-  { value: "transport", label: "Transport" },
-  { value: "misc", label: "Miscellaneous" },
+  { value: "cash_loan", label: t("Cash Loan") },
+  { value: "product_loan", label: t("Product Loan") },
+  { value: "advance", label: t("Advance") },
+  { value: "salary_advance", label: t("Salary Advance") },
+  { value: "transport", label: t("Transport") },
+  { value: "misc", label: t("Miscellaneous") },
 ];
 
 function formatDateSafe(value: string | Date | null | undefined) {
@@ -184,10 +185,10 @@ function formatDateSafe(value: string | Date | null | undefined) {
 }
 
 const paymentSchema = z.object({
-  customerId: z.string().min(1, "Customer is required"),
-  saleId: z.string().min(1, "Invoice is required"),
-  amount: z.string().min(1, "Amount is required"),
-  paymentMethod: z.string().min(1, "Payment method is required"),
+  customerId: z.string().min(1, t("Customer is required")),
+  saleId: z.string().min(1, t("Invoice is required")),
+  amount: z.string().min(1, t("Amount is required")),
+  paymentMethod: z.string().min(1, t("Payment method is required")),
   referenceNumber: z.string().optional(),
   notes: z.string().optional(),
 });
@@ -196,8 +197,8 @@ const manualDebtSchema = z
   .object({
     customerId: z.string().optional(),
     debtorName: z.string().optional(),
-    debtType: z.string().min(1, "Debt type is required"),
-    amount: z.string().min(1, "Amount is required"),
+    debtType: z.string().min(1, t("Debt type is required")),
+    amount: z.string().min(1, t("Amount is required")),
     description: z.string().optional(),
     referenceNumber: z.string().optional(),
     dueDate: z.string().optional(),
@@ -206,17 +207,17 @@ const manualDebtSchema = z
     if (!data.customerId && !data.debtorName?.trim()) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "Select a customer or enter debtor name",
+        message: t("Select a customer or enter debtor name"),
         path: ["debtorName"],
       });
     }
   });
 
 const manualDebtPaymentSchema = z.object({
-  manualDebtId: z.string().min(1, "Manual debt is required"),
+  manualDebtId: z.string().min(1, t("Manual debt is required")),
   customerId: z.string().optional(),
-  amount: z.string().min(1, "Amount is required"),
-  paymentMethod: z.string().min(1, "Payment method is required"),
+  amount: z.string().min(1, t("Amount is required")),
+  paymentMethod: z.string().min(1, t("Payment method is required")),
   referenceNumber: z.string().optional(),
   notes: z.string().optional(),
 });
@@ -249,6 +250,7 @@ export default function DebtorsPage() {
   const [manualDebtsPerPage, setManualDebtsPerPage] = useState(10);
   const [filtersOpen,setFiltersOpen] = useState(false);
   const [manual,setManual] = useState(false);
+  const debtAccess = useActionAccess("payments.create");
   const resultStart=useResultsStart(salesDebtorsPage,salesDebtorsPerPage,JSON.stringify([manual,searchTerm,statusFilter,sortBy,manualDebtSearchTerm]));
   const manualStart=useResultsStart(manualDebtsPage,manualDebtsPerPage,JSON.stringify([manual,manualDebtSearchTerm]));
 
@@ -275,7 +277,7 @@ export default function DebtorsPage() {
       const res = await fetch(`/api/debtors/${expandedDebtor}/sales`, {
         credentials: "include",
       });
-      if (!res.ok) throw new Error("Failed to fetch debtor invoices");
+      if (!res.ok) throw new Error(t("Failed to fetch debtor invoices"));
       return res.json();
     },
     enabled: !!expandedDebtor,
@@ -351,14 +353,14 @@ export default function DebtorsPage() {
       const invoice = selectedInvoiceOptions.find((s) => s.id.toString() === data.saleId);
 
       if (!invoice) {
-        throw new Error("Selected invoice not found");
+        throw new Error(t("Selected invoice not found"));
       }
 
       const amount = Number(data.amount);
       const currentBalance = parseFloat(invoice.balance || "0") || 0;
 
       if (!amount || amount <= 0) {
-        throw new Error("Payment amount must be greater than 0");
+        throw new Error(t("Payment amount must be greater than 0"));
       }
 
       if (amount > currentBalance) {
@@ -397,12 +399,12 @@ export default function DebtorsPage() {
       });
       setIsDialogOpen(false);
 
-      toast({ title: "Customer payment recorded successfully" });
+      toast({ title: t("Customer payment recorded successfully") });
     },
     onError: (error: any) => {
       toast({
         variant: "destructive",
-        title: "Failed to record payment",
+        title: t("Failed to record payment"),
         description: error.message,
       });
     },
@@ -412,7 +414,7 @@ export default function DebtorsPage() {
     mutationFn: async (data: ManualDebtForm) => {
       const amount = Number(data.amount);
       if (!amount || amount <= 0) {
-        throw new Error("Amount must be greater than 0");
+        throw new Error(t("Amount must be greater than 0"));
       }
 
       const payload = {
@@ -445,12 +447,12 @@ export default function DebtorsPage() {
       setStatusFilter("all");
       setManualDebtSearchTerm("");
       setManualDebtsPage(1);
-      toast({ title: "Manual debt added successfully" });
+      toast({ title: t("Manual debt added successfully") });
     },
     onError: (error: any) => {
       toast({
         variant: "destructive",
-        title: "Failed to add manual debt",
+        title: t("Failed to add manual debt"),
         description: error.message,
       });
     },
@@ -460,7 +462,7 @@ export default function DebtorsPage() {
     mutationFn: async (data: ManualDebtPaymentForm) => {
       const amount = Number(data.amount);
       if (!amount || amount <= 0) {
-        throw new Error("Amount must be greater than 0");
+        throw new Error(t("Amount must be greater than 0"));
       }
 
       const payload = {
@@ -490,12 +492,12 @@ export default function DebtorsPage() {
       });
       setIsManualDebtPaymentDialogOpen(false);
       setSelectedManualDebt(null);
-      toast({ title: "Manual debt payment recorded successfully" });
+      toast({ title: t("Manual debt payment recorded successfully") });
     },
     onError: (error: any) => {
       toast({
         variant: "destructive",
-        title: "Failed to record payment",
+        title: t("Failed to record payment"),
         description: error.message,
       });
     },
@@ -684,7 +686,7 @@ export default function DebtorsPage() {
         title={t("Créances clients")}
         description={t("Suivez les factures impayées et encaissez les remboursements des clients.")}
         actions={<Button onClick={() => openPaymentDialog()}><CreditCard className="h-4 w-4" />{t("Encaisser")}</Button>}
-          secondaryAction={{label:t("Créance manuelle"), onClick:()=>setIsManualDebtDialogOpen(true), variant:"outline"}}
+          secondaryAction={debtAccess.canAccess ? {label:t("Créance manuelle"), onClick:()=>setIsManualDebtDialogOpen(true), variant:"outline"} : undefined}
       />
       <BackDeskModuleTools moduleKey="debtors" moduleLabel="Debtors" tables={['manual_debts', 'manual_debt_payments', 'customers']} />
 
@@ -788,7 +790,7 @@ export default function DebtorsPage() {
             <Wallet className="mb-4 h-16 w-16 text-muted-foreground/50" />
             <h3 className="mb-2 text-lg font-medium">{t("Aucune créance client")}</h3>
             <p className="mb-4 text-sm text-muted-foreground">
-              Customers with outstanding sales balances will appear here.
+              {t("Customers with outstanding sales balances will appear here.")}
             </p>
             <Button asChild variant="outline">
               <Link href="/sales">{t("Voir les ventes")}</Link>
@@ -915,7 +917,7 @@ export default function DebtorsPage() {
                                           <TableRow>
                                             <TableHead>{t("Facture")}</TableHead>
                                             <TableHead>{t("Date")}</TableHead>
-                                            <TableHead>Total</TableHead>
+                                            <TableHead>{t("Total")}</TableHead>
                                             <TableHead>{t("Payé")}</TableHead>
                                             <TableHead>{t("Solde")}</TableHead>
                                             <TableHead>{t("Statut")}</TableHead>
@@ -1119,7 +1121,7 @@ export default function DebtorsPage() {
                             <TableCell colSpan={9} className="bg-muted/20">
                               <div className="py-3">
                                 <h4 className="mb-3 text-sm font-medium">
-                                  Manual Debt Payment History
+                                  {t("Manual Debt Payment History")}
                                 </h4>
 
                                 {debtPayments.length === 0 ? (
@@ -1180,7 +1182,7 @@ export default function DebtorsPage() {
           <DialogHeader>
             <DialogTitle>{t("Encaisser une créance")}</DialogTitle>
             <DialogDescription>
-              Record a payment received from a customer and reduce the outstanding invoice balance.
+              {t("Record a payment received from a customer and reduce the outstanding invoice balance.")}
             </DialogDescription>
           </DialogHeader>
 
@@ -1194,7 +1196,7 @@ export default function DebtorsPage() {
                 name="customerId"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Debtor Customer</FormLabel>
+                    <FormLabel>{t("Debtor Customer")}</FormLabel>
                     <Select
                       onValueChange={(value) => {
                         field.onChange(value);
@@ -1227,7 +1229,7 @@ export default function DebtorsPage() {
                 name="saleId"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Outstanding Invoice</FormLabel>
+                    <FormLabel>{t("Outstanding Invoice")}</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger>
@@ -1237,12 +1239,12 @@ export default function DebtorsPage() {
                       <SelectContent>
                         {selectedInvoiceOptions.length === 0 ? (
                           <div className="px-3 py-2 text-sm text-muted-foreground">
-                            Select a customer with open invoices
+                            {t("Select a customer with open invoices")}
                           </div>
                         ) : (
                           selectedInvoiceOptions.map((sale) => (
                             <SelectItem key={sale.id} value={sale.id.toString()}>
-                              {sale.invoiceNumber} — Balance {formatGMD(sale.balance)}
+                              {sale.invoiceNumber} {t("— Balance")} {formatGMD(sale.balance)}
                             </SelectItem>
                           ))
                         )}
@@ -1315,7 +1317,7 @@ export default function DebtorsPage() {
                     <FormLabel>{t("Référence (facultatif)")}</FormLabel>
                     <FormControl>
                       <Input
-                        placeholder="Transaction ID, receipt number, etc."
+                        placeholder={t("Transaction ID, receipt number, etc.")}
                         {...field}
                       />
                     </FormControl>
@@ -1332,7 +1334,7 @@ export default function DebtorsPage() {
                     <FormLabel>{t("Notes (facultatif)")}</FormLabel>
                     <FormControl>
                       <Textarea
-                        placeholder="Add any notes about this payment..."
+                        placeholder={t("Add any notes about this payment...")}
                         className="resize-none"
                         {...field}
                       />
@@ -1359,7 +1361,7 @@ export default function DebtorsPage() {
           <DialogHeader>
             <DialogTitle>{t("Ajouter une créance manuelle")}</DialogTitle>
             <DialogDescription>
-              Record a non-sale debt like a loan, advance, or other receivable.
+              {t("Record a non-sale debt like a loan, advance, or other receivable.")}
             </DialogDescription>
           </DialogHeader>
 
@@ -1375,7 +1377,7 @@ export default function DebtorsPage() {
                 name="customerId"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Customer (Optional)</FormLabel>
+                    <FormLabel>{t("Customer (Optional)")}</FormLabel>
                     <Select
                       onValueChange={(value) => {
                         field.onChange(value);
@@ -1408,9 +1410,9 @@ export default function DebtorsPage() {
                 name="debtorName"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Debtor Name</FormLabel>
+                    <FormLabel>{t("Debtor Name")}</FormLabel>
                     <FormControl>
-                      <Input placeholder="Enter debtor name" {...field} />
+                      <Input placeholder={t("Enter debtor name")} {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -1422,11 +1424,11 @@ export default function DebtorsPage() {
                 name="debtType"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Debt Type</FormLabel>
+                    <FormLabel>{t("Debt Type")}</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger>
-                          <SelectValue placeholder="Select debt type" />
+                          <SelectValue placeholder={t("Select debt type")} />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
@@ -1461,7 +1463,7 @@ export default function DebtorsPage() {
                 name="dueDate"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Due Date (Optional)</FormLabel>
+                    <FormLabel>{t("Due Date (Optional)")}</FormLabel>
                     <FormControl>
                       <Input type="date" {...field} />
                     </FormControl>
@@ -1491,7 +1493,7 @@ export default function DebtorsPage() {
                   <FormItem>
                     <FormLabel>{t("Description")}</FormLabel>
                     <FormControl>
-                      <Textarea placeholder="Reason for this debt..." {...field} />
+                      <Textarea placeholder={t("Reason for this debt...")} {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -1508,7 +1510,7 @@ export default function DebtorsPage() {
                   {createManualDebtMutation.isPending && (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   )}
-                  Save Manual Debt
+                  {t("Save Manual Debt")}
                 </Button>
               </DialogFooter>
             </form>
@@ -1522,9 +1524,9 @@ export default function DebtorsPage() {
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Receive Manual Debt Payment</DialogTitle>
+            <DialogTitle>{t("Receive Manual Debt Payment")}</DialogTitle>
             <DialogDescription>
-              Record a repayment for a manual debt.
+              {t("Record a repayment for a manual debt.")}
             </DialogDescription>
           </DialogHeader>
 
@@ -1614,7 +1616,7 @@ export default function DebtorsPage() {
                   <FormItem>
                     <FormLabel>{t("Notes")}</FormLabel>
                     <FormControl>
-                      <Textarea placeholder="Notes..." {...field} />
+                      <Textarea placeholder={t("Notes...")} {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

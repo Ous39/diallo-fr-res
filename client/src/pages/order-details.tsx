@@ -1,3 +1,4 @@
+import { t } from "@/lib/language";
 import { CancelDocument,useWindows } from "@/components/corrections";
 import { saleDocumentTitle } from "@shared/receipt-content";
 import { DocumentItems } from "@/components/document-items";
@@ -79,7 +80,7 @@ export default function OrderDetailsPage({previewId,onCancelled}: {previewId?:nu
         </Button>
       </div>}
     <DocumentItems order items={o.items}/>
-    <div className="flex flex-wrap justify-between gap-2 border-t bg-muted/30 p-4 sm:px-5 font-semibold"><span>Total</span><span>{formatGMD(o.totalAmount)}</span></div>
+    <div className="flex flex-wrap justify-between gap-2 border-t bg-muted/30 p-4 sm:px-5 font-semibold"><span>{t("Total")}</span><span>{formatGMD(o.totalAmount)}</span></div>
   </article>
   <div ref={checkout} tabIndex={-1} className="min-w-0 scroll-mt-3">{needsReview?
     <div role="alert" className="rounded-xl border border-amber-400 bg-amber-50 p-4 text-amber-950">

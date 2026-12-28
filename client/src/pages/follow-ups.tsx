@@ -1,3 +1,4 @@
+import { serverText } from "@/lib/server-text";
 import { RecordsPager } from "@/components/records-pager";
 import { useResultsStart } from "@/hooks/use-results-start";
 import { enumLabel, t } from "@/lib/language";
@@ -71,10 +72,10 @@ import { BackDeskModuleTools } from "@/components/backdesk-module-tools";
 
 const followUpSchema = z.object({
   customerId: z.number({ error: "Customer is required" }),
-  type: z.string().min(1, "Type is required"),
-  subject: z.string().min(1, "Subject is required"),
+  type: z.string().min(1, t("Type is required")),
+  subject: z.string().min(1, t("Subject is required")),
   notes: z.string().optional(),
-  dueDate: z.string().min(1, "Due date is required"),
+  dueDate: z.string().min(1, t("Due date is required")),
   assignedTo: z.number().optional().nullable(),
 });
 
@@ -115,11 +116,11 @@ interface ManualDebt {
 }
 
 const followUpTypes = [
-  { value: "call", label: "Phone Call", icon: Phone },
-  { value: "email", label: "Email", icon: Mail },
-  { value: "visit", label: "Visit", icon: Users },
-  { value: "meeting", label: "Meeting", icon: Calendar },
-  { value: "payment", label: "Payment Reminder", icon: DollarSign },
+  { value: "call", label: t("Phone Call"), icon: Phone },
+  { value: "email", label: t("Email"), icon: Mail },
+  { value: "visit", label: t("Visit"), icon: Users },
+  { value: "meeting", label: t("Meeting"), icon: Calendar },
+  { value: "payment", label: t("Payment Reminder"), icon: DollarSign },
 ];
 
 function formatDateSafe(value: string | Date | null | undefined) {
@@ -187,7 +188,7 @@ export default function FollowUpsPage() {
       });
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
-        throw new Error(errorData.message || "Failed to create follow-up");
+        throw new Error(errorData.message ? serverText(errorData.message) : t("Failed to create follow-up"));
       }
       return res.json();
     },
@@ -195,10 +196,10 @@ export default function FollowUpsPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/follow-ups"] });
       setIsDialogOpen(false);
       form.reset();
-      toast({ title: "Follow-up created successfully" });
+      toast({ title: t("Follow-up created successfully") });
     },
     onError: (error: Error) => {
-      toast({ title: error.message || "Failed to create follow-up", variant: "destructive" });
+      toast({ title: error.message || t("Failed to create follow-up"), variant: "destructive" });
     },
   });
 
@@ -210,7 +211,7 @@ export default function FollowUpsPage() {
       });
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
-        throw new Error(errorData.message || "Failed to update follow-up");
+        throw new Error(errorData.message ? serverText(errorData.message) : t("Failed to update follow-up"));
       }
       return res.json();
     },
@@ -219,10 +220,10 @@ export default function FollowUpsPage() {
       setIsDialogOpen(false);
       setEditingFollowUp(null);
       form.reset();
-      toast({ title: "Follow-up updated successfully" });
+      toast({ title: t("Follow-up updated successfully") });
     },
     onError: (error: Error) => {
-      toast({ title: error.message || "Failed to update follow-up", variant: "destructive" });
+      toast({ title: error.message || t("Failed to update follow-up"), variant: "destructive" });
     },
   });
 
@@ -232,7 +233,7 @@ export default function FollowUpsPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/follow-ups"] });
-      toast({ title: "Follow-up marked as complete" });
+      toast({ title: t("Follow-up marked as complete") });
     },
     onError: () => {
       toast({ title: t("Failed to complete follow-up"), variant: "destructive" });
@@ -892,7 +893,7 @@ export default function FollowUpsPage() {
                                     )}
                                   </div>
                                   <p className="text-sm text-muted-foreground">
-                                    {customer.phone || "No phone"}
+                                    {customer.phone || t("No phone")}
                                   </p>
                                 </div>
                               </div>
@@ -941,12 +942,12 @@ export default function FollowUpsPage() {
                                 <p className="font-medium capitalize">{customer.type}</p>
                               </div>
                               <div>
-                                <p className="text-muted-foreground">Credit Limit</p>
+                                <p className="text-muted-foreground">{t("Credit Limit")}</p>
                                 <p className="font-medium">{formatGMD(customer.creditLimit || "0")}</p>
                               </div>
                               {customer.email && (
                                 <div>
-                                  <p className="text-muted-foreground">E-mail</p>
+                                  <p className="text-muted-foreground">{t("E-mail")}</p>
                                   <p className="font-medium truncate">{customer.email}</p>
                                 </div>
                               )}
@@ -983,7 +984,7 @@ export default function FollowUpsPage() {
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                placeholder="Search manual debts..."
+                placeholder={t("Search manual debts...")}
                 value={manualDebtSearchQuery}
                 onChange={(e) => setManualDebtSearchQuery(e.target.value)}
                 className="pl-9"
@@ -997,7 +998,7 @@ export default function FollowUpsPage() {
                 <HandCoins className="h-16 w-16 text-muted-foreground/50 mb-4" />
                 <h3 className="text-lg font-medium mb-2">{t("Aucune créance manuelle")}</h3>
                 <p className="text-sm text-muted-foreground text-center">
-                  Manual debts with outstanding balances will appear here
+                  {t("Manual debts with outstanding balances will appear here")}
                 </p>
               </CardContent>
             </Card>
@@ -1027,7 +1028,7 @@ export default function FollowUpsPage() {
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-2 mb-1">
                                 <p className="font-medium truncate">
-                                  {debt.customerName || debt.debtorName || "Unknown debtor"}
+                                  {debt.customerName || debt.debtorName || t("Unknown debtor")}
                                 </p>
 
                                 <Badge variant="outline" className="capitalize">
@@ -1056,15 +1057,15 @@ export default function FollowUpsPage() {
                               </div>
 
                               <p className="text-sm text-muted-foreground">
-                                {debt.description || "No description"}
+                                {debt.description || t("No description")}
                               </p>
 
                               <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                                <span>Total: {formatGMD(debt.amount)}</span>
+                                <span>{t("Total:")} {formatGMD(debt.amount)}</span>
                                 <span>{t("Paid:")} {formatGMD(debt.amountPaid)}</span>
                                 <span>{t("Balance:")} {formatGMD(debt.balance)}</span>
-                                <span>Due: {formatDateSafe(debt.dueDate)}</span>
-                                {debt.referenceNumber && <span>Ref: {debt.referenceNumber}</span>}
+                                <span>{t("Due:")} {formatDateSafe(debt.dueDate)}</span>
+                                {debt.referenceNumber && <span>{t("Ref:")} {debt.referenceNumber}</span>}
                               </div>
                             </div>
                           </div>

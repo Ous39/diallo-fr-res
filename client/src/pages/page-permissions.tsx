@@ -72,7 +72,7 @@ function PermissionStatusSwitch({ checked, disabled, testId, onCheckedChange }: 
           ? "border-emerald-500/50 bg-emerald-50 text-emerald-700 dark:border-emerald-400/40 dark:bg-emerald-950/40 dark:text-emerald-300"
           : "border-red-500/40 bg-red-50 text-red-700 dark:border-red-400/40 dark:bg-red-950/35 dark:text-red-300"
       } ${disabled ? "opacity-70" : ""}`}
-      title={checked ? "Access is ON" : "Access is OFF"}
+      title={checked ? t("Access is ON") : t("Access is OFF")}
     >
       <span className="flex items-center gap-1 text-xs font-bold uppercase tracking-wide">
         {checked ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Ban className="h-3.5 w-3.5" />}
@@ -135,8 +135,8 @@ export default function PagePermissionsPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/page-permissions"] });
       queryClient.invalidateQueries({ queryKey: ["/api/action-permissions"] });
       toast({
-        title: "Permissions updated",
-        description: "Page and action access rules were saved successfully.",
+        title: t("Permissions updated"),
+        description: t("Page and action access rules were saved successfully."),
       });
       setDialogOpen(false);
       setSelectedUser(null);
@@ -145,8 +145,8 @@ export default function PagePermissionsPage() {
     },
     onError: (error: Error) => {
       toast({
-        title: "Permission update failed",
-        description: error.message || "Failed to update permissions. Please try again.",
+        title: t("Permission update failed"),
+        description: error.message || t("Failed to update permissions. Please try again."),
         variant: "destructive",
       });
     },
@@ -207,7 +207,7 @@ export default function PagePermissionsPage() {
     setEditedPermissions(next);
     setPendingPreset(null);
     toast({
-      title: "Preset applied",
+      title: t("Preset applied"),
       description: `${preset.replace(/_/g, " ")} preset loaded. Click "Save Permissions" to finalize.`,
     });
   };
@@ -218,7 +218,7 @@ export default function PagePermissionsPage() {
       next[page.path] = ALWAYS_ALLOWED_PAGE_PATHS.has(page.path) || !page.adminOnly;
     }
     setEditedPermissions(next);
-    toast({ title: "All staff pages enabled", description: "You can now fine‑tune individual pages before saving." });
+    toast({ title: t("All staff pages enabled"), description: t("You can now fine‑tune individual pages before saving.") });
   };
 
   const resetToDefaults = () => {
@@ -227,7 +227,7 @@ export default function PagePermissionsPage() {
       next[page.path] = page.employeeDefault;
     }
     setEditedPermissions(next);
-    toast({ title: "Reset to defaults", description: "Reverted to employee default permissions." });
+    toast({ title: t("Reset to defaults"), description: t("Reverted to employee default permissions.") });
   };
 
   const handleSavePermissions = () => {
@@ -292,41 +292,41 @@ export default function PagePermissionsPage() {
           <div>
             <h1 className="text-2xl font-bold tracking-tight" data-testid="text-page-title">{t("Autorisations")}</h1>
             <p className="text-muted-foreground">
-              Control staff sidebar visibility and block direct URL access to pages.
+              {t("Control staff sidebar visibility and block direct URL access to pages.")}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Badge variant="secondary" className="py-2">
-              <ShieldCheck className="mr-1 h-4 w-4" /> Route Guard Active
+              <ShieldCheck className="mr-1 h-4 w-4" /> {t("Route Guard Active")}
             </Badge>
             <Badge variant="outline" className="py-2">
-              <Globe className="mr-1 h-4 w-4" /> {configurableCount} Staff Pages
+              <Globe className="mr-1 h-4 w-4" /> {configurableCount} {t("Staff Pages")}
             </Badge>
           </div>
         </div>
         <div className="grid gap-4 md:grid-cols-3">
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">Permission Protection</CardTitle>
+              <CardTitle className="text-sm font-medium">{t("Permission Protection")}</CardTitle>
             </CardHeader>
             <CardContent className="text-sm text-muted-foreground">
-              Hidden pages are removed from the sidebar and blocked if staff type the URL manually.
+              {t("Hidden pages are removed from the sidebar and blocked if staff type the URL manually.")}
             </CardContent>
           </Card>
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">Management Control</CardTitle>
+              <CardTitle className="text-sm font-medium">{t("Management Control")}</CardTitle>
             </CardHeader>
             <CardContent className="text-sm text-muted-foreground">
-              Management accounts keep full access; they can assign granular permissions to employees.
+              {t("Management accounts keep full access; they can assign granular permissions to employees.")}
             </CardContent>
           </Card>
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">Branch Friendly</CardTitle>
+              <CardTitle className="text-sm font-medium">{t("Branch Friendly")}</CardTitle>
             </CardHeader>
             <CardContent className="text-sm text-muted-foreground">
-              Filter employees by shop/branch before assigning permissions.
+              {t("Filter employees by shop/branch before assigning permissions.")}
             </CardContent>
           </Card>
         </div>
@@ -334,10 +334,10 @@ export default function PagePermissionsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Users className="h-5 w-5" />
-              Staff Access Control
+              {t("Staff Access Control")}
             </CardTitle>
             <CardDescription>
-              Select an employee, apply a preset, then fine‑tune each page.
+              {t("Select an employee, apply a preset, then fine‑tune each page.")}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -347,18 +347,18 @@ export default function PagePermissionsPage() {
                 <Input
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Search staff by name, email, role or branch..."
+                  placeholder={t("Search staff by name, email, role or branch...")}
                   className="pl-9"
                 />
               </div>
               <Select value={branchFilter} onValueChange={setBranchFilter}>
                 <SelectTrigger className="w-full md:w-[220px]">
                   <Filter className="mr-2 h-4 w-4" />
-                  <SelectValue placeholder="Filter by branch" />
+                  <SelectValue placeholder={t("Filter by branch")} />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">{t("All branches")}</SelectItem>
-                  <SelectItem value="none">No branch assigned</SelectItem>
+                  <SelectItem value="none">{t("No branch assigned")}</SelectItem>
                   {shops.map((shop) => (
                     <SelectItem key={shop.id} value={String(shop.id)}>{shop.name}</SelectItem>
                   ))}
@@ -369,8 +369,8 @@ export default function PagePermissionsPage() {
             {manageableUsers.length === 0 ? (
               <div className="text-center py-10 text-muted-foreground">
                 <Users className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                <p>No matching employees found.</p>
-                <p className="text-sm">Create active employee accounts and assign them to branches from User Management.</p>
+                <p>{t("No matching employees found.")}</p>
+                <p className="text-sm">{t("Create active employee accounts and assign them to branches from User Management.")}</p>
               </div>
             ) : (
               <div className="grid gap-3">
@@ -392,7 +392,7 @@ export default function PagePermissionsPage() {
                         <div className="mt-1 flex flex-wrap gap-2">
                           <Badge variant="secondary" className="capitalize">{roleLabel(user.role)}</Badge>
                           <Badge variant="outline" className="gap-1">
-                            <Store className="h-3 w-3" /> {user.shopName || "No branch"}
+                            <Store className="h-3 w-3" /> {user.shopName || t("No branch")}
                           </Badge>
                           {!user.isActive && (
                             <Badge variant="destructive" className="gap-1">
@@ -402,7 +402,7 @@ export default function PagePermissionsPage() {
                       </div>
                     </div>
                     <Button variant="outline" onClick={() => handleOpenPermissions(user)} data-testid={`button-edit-permissions-${user.id}`}>
-                      <Settings className="h-4 w-4 mr-2" /> Configure Access
+                      <Settings className="h-4 w-4 mr-2" /> {t("Configure Access")}
                     </Button>
                   </div>
                 ))}
@@ -412,20 +412,20 @@ export default function PagePermissionsPage() {
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm font-medium">Page Registry</CardTitle>
-            <CardDescription>All controlled pages in the system. Admin-only pages remain protected by role even if someone edits data manually.</CardDescription>
+            <CardTitle className="text-sm font-medium">{t("Page Registry")}</CardTitle>
+            <CardDescription>{t("All controlled pages in the system. Admin-only pages remain protected by role even if someone edits data manually.")}</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {groupedPages.map(({ group, pages }) => (
                 <div key={group} className="rounded-xl border p-4">
-                  <h3 className="mb-3 font-semibold">{group}</h3>
+                  <h3 className="mb-3 font-semibold">{t(group)}</h3>
                   <div className="space-y-2">
                     {pages.map((page) => (
                       <div key={page.path} className="flex items-center justify-between gap-2 text-sm">
                         <span>{page.name}</span>
                         <Badge variant={page.adminOnly ? "secondary" : "outline"} className="text-xs">
-                          {page.adminOnly ? "Role protected" : "Configurable"}
+                          {page.adminOnly ? t("Role protected") : t("Configurable")}
                         </Badge>
                       </div>
                     ))}
@@ -446,10 +446,10 @@ export default function PagePermissionsPage() {
         }}>
           <DialogContent className="max-w-5xl w-full sm:max-w-4xl md:max-w-5xl p-0 gap-0">
             <DialogHeader className="px-6 pt-6 pb-2">
-              <DialogTitle>Configure Page Access</DialogTitle>
+              <DialogTitle>{t("Configure Page Access")}</DialogTitle>
               <DialogDescription>
                 {selectedUser && (
-                  <>Set page and action permissions for <strong>{getUserName(selectedUser)}</strong>. Allowed pages: {selectedAllowedCount}/{configurableCount}</>
+                  <>{t("Set page and action permissions for")} <strong>{getUserName(selectedUser)}</strong>{t(". Allowed pages:")} {selectedAllowedCount}/{configurableCount}</>
                 )}
               </DialogDescription>
             </DialogHeader>
@@ -457,8 +457,8 @@ export default function PagePermissionsPage() {
             <div className="px-6 pb-2">
               <Progress value={selectedAllowedPercent} className="h-2" />
               <p className="text-xs text-muted-foreground mt-1">
-                {selectedAllowedCount} out of {configurableCount} staff pages allowed
-                {hasChanges && <span className="text-amber-600 ml-2">* Unsaved changes</span>}
+                {selectedAllowedCount} {t("out of")} {configurableCount} {t("staff pages allowed")}
+                {hasChanges && <span className="text-amber-600 ml-2">{t("* Unsaved changes")}</span>}
               </p>
             </div>
 
@@ -467,26 +467,26 @@ export default function PagePermissionsPage() {
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Button type="button" variant="secondary" size="sm" onClick={() => applyPreset("full_staff")}>
-                      <CheckCircle2 className="mr-2 h-4 w-4" /> Full Staff
+                      <CheckCircle2 className="mr-2 h-4 w-4" /> {t("Full Staff")}
                     </Button>
                   </TooltipTrigger>
-                  <TooltipContent>Allow all staff pages (except admin‑only)</TooltipContent>
+                  <TooltipContent>{t("Allow all staff pages (except admin‑only)")}</TooltipContent>
                 </Tooltip>
-                <Button type="button" variant="outline" size="sm" onClick={() => applyPreset("cashier")}>Cashier</Button>
+                <Button type="button" variant="outline" size="sm" onClick={() => applyPreset("cashier")}>{t("Cashier")}</Button>
                 <Button type="button" variant="outline" size="sm" onClick={() => applyPreset("inventory")}>{t("Inventaire")}</Button>
-                <Button type="button" variant="outline" size="sm" onClick={() => applyPreset("sales_only")}>Sales Team</Button>
-                <Button type="button" variant="outline" size="sm" onClick={() => applyPreset("reports_only")}>Reports Only</Button>
+                <Button type="button" variant="outline" size="sm" onClick={() => applyPreset("sales_only")}>{t("Sales Team")}</Button>
+                <Button type="button" variant="outline" size="sm" onClick={() => applyPreset("reports_only")}>{t("Reports Only")}</Button>
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Button type="button" variant="destructive" size="sm" onClick={() => applyPreset("blocked")}>
-                      <Ban className="mr-2 h-4 w-4" /> Minimum
+                      <Ban className="mr-2 h-4 w-4" /> {t("Minimum")}
                     </Button>
                   </TooltipTrigger>
-                  <TooltipContent>Only dashboard, help, and profile</TooltipContent>
+                  <TooltipContent>{t("Only dashboard, help, and profile")}</TooltipContent>
                 </Tooltip>
-                <Button type="button" variant="ghost" size="sm" onClick={enableAllStaffPages}>Allow All Staff</Button>
+                <Button type="button" variant="ghost" size="sm" onClick={enableAllStaffPages}>{t("Allow All Staff")}</Button>
                 <Button type="button" variant="ghost" size="sm" onClick={resetToDefaults}>
-                  <RotateCcw className="mr-2 h-4 w-4" /> Reset
+                  <RotateCcw className="mr-2 h-4 w-4" /> {t("Reset")}
                 </Button>
               </div>
             </div>
@@ -495,7 +495,7 @@ export default function PagePermissionsPage() {
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
-                  placeholder="Search pages by name or path..."
+                  placeholder={t("Search pages by name or path...")}
                   value={pageSearch}
                   onChange={(e) => setPageSearch(e.target.value)}
                   className="pl-9"
@@ -514,7 +514,7 @@ export default function PagePermissionsPage() {
                     <div key={group} className="rounded-xl border p-4">
                       <h3 className="mb-3 font-semibold flex items-center gap-2">
                         <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                        {group}
+                        {t(group)}
                       </h3>
                       <div className="grid gap-3 md:grid-cols-2">
                         {pages.map((page) => {
@@ -530,9 +530,9 @@ export default function PagePermissionsPage() {
                                     <p className="font-medium text-sm">{page.name}</p>
                                     {page.adminOnly && <Lock className="h-3.5 w-3.5 text-muted-foreground" />}
                                     <Badge variant={currentValue ? "default" : "destructive"} className="text-[10px] h-4">
-                                      {currentValue ? "Allowed" : "Blocked"}
+                                      {currentValue ? t("Allowed") : t("Blocked")}
                                     </Badge>
-                                    {isChanged && <Badge variant="outline" className="text-[10px] h-4">Changed</Badge>}
+                                    {isChanged && <Badge variant="outline" className="text-[10px] h-4">{t("Changed")}</Badge>}
                                   </div>
                                   <p className="text-xs text-muted-foreground mt-1">{page.description}</p>
                                   <p className="text-[11px] text-muted-foreground mt-2 font-mono">{page.path}</p>
@@ -549,18 +549,18 @@ export default function PagePermissionsPage() {
                                   <TooltipContent>
                                     {ALWAYS_ALLOWED_PAGE_PATHS.has(page.path) && "Always allowed (safe landing page)"}
                                     {page.adminOnly && "Role protected – employees cannot access"}
-                                    {!disabled && (currentValue ? "Allow access" : "Block access")}
+                                    {!disabled && (currentValue ? t("Allow access") : t("Block access"))}
                                   </TooltipContent>
                                 </Tooltip>
                               </div>
                               {ALWAYS_ALLOWED_PAGE_PATHS.has(page.path) && (
                                 <p className="mt-2 text-xs text-emerald-600 flex items-center gap-1">
-                                  <HelpCircle className="h-3 w-3" /> Always allowed – staff can always see this page.
+                                  <HelpCircle className="h-3 w-3" /> {t("Always allowed – staff can always see this page.")}
                                 </p>
                               )}
                               {page.adminOnly && (
                                 <p className="mt-2 text-xs text-amber-600 flex items-center gap-1">
-                                  <Lock className="h-3 w-3" /> Role protected – employees cannot access this page.
+                                  <Lock className="h-3 w-3" /> {t("Role protected – employees cannot access this page.")}
                                 </p>
                               )}
                             </div>
@@ -574,10 +574,10 @@ export default function PagePermissionsPage() {
                       <div>
                         <h3 className="font-semibold flex items-center gap-2">
                           <ShieldCheck className="h-4 w-4" />
-                          Action Permissions
+                          {t("Action Permissions")}
                         </h3>
                         <p className="mt-1 text-sm text-muted-foreground">
-                          These controls decide what the employee can do inside the pages you allow. Use them for edit, undo, delete, approve and export powers without making the person an admin.
+                          {t("These controls decide what the employee can do inside the pages you allow. Use them for edit, undo, delete, approve and export powers without making the person an admin.")}
                         </p>
                       </div>
                       <Badge variant="outline" className="w-fit whitespace-nowrap">
@@ -590,9 +590,9 @@ export default function PagePermissionsPage() {
                         <div key={module} className="rounded-xl border bg-background/70 p-3 shadow-sm">
                           <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                             <div>
-                              <h4 className="text-sm font-semibold">{module}</h4>
+                              <h4 className="text-sm font-semibold">{t(module)}</h4>
                               <p className="text-xs text-muted-foreground">
-                                {enabledCount} {t("of")} {actions.length} actions enabled in this module.
+                                {enabledCount} {t("of")} {actions.length} {t("actions enabled in this module.")}
                               </p>
                             </div>
                             <div className="flex flex-wrap gap-2">
@@ -600,7 +600,7 @@ export default function PagePermissionsPage() {
                                 variant={enabledCount === actions.length ? "default" : enabledCount === 0 ? "destructive" : "outline"}
                                 className="w-fit"
                               >
-                                {enabledCount === actions.length ? "All ON" : enabledCount === 0 ? "All OFF" : `${enabledCount}/${actions.length} ON`}
+                                {enabledCount === actions.length ? t("All ON") : enabledCount === 0 ? t("All OFF") : `${enabledCount}/${actions.length} ON`}
                               </Badge>
                             </div>
                           </div>
@@ -628,12 +628,12 @@ export default function PagePermissionsPage() {
                                         </Badge>
                                         {action.dangerous && (
                                           <Badge variant="destructive" className="h-5 text-[10px]">
-                                            Sensitive
+                                            {t("Sensitive")}
                                           </Badge>
                                         )}
                                         {isChanged && (
                                           <Badge variant="outline" className="h-5 text-[10px] border-amber-500 text-amber-700 dark:text-amber-300">
-                                            Changed
+                                            {t("Changed")}
                                           </Badge>
                                         )}
                                       </div>
@@ -659,7 +659,7 @@ export default function PagePermissionsPage() {
                   </div>
                   {filteredGroupedPages.length === 0 && (
                     <div className="text-center py-8 text-muted-foreground">
-                      No pages match your search.
+                      {t("No pages match your search.")}
                     </div>
                   )}
                 </div>
@@ -670,7 +670,7 @@ export default function PagePermissionsPage() {
               <Button variant="outline" onClick={() => setDialogOpen(false)} data-testid="button-cancel-permissions">{t("Annuler")}</Button>
               <Button onClick={handleSavePermissions} disabled={updatePermissionsMutation.isPending} data-testid="button-save-permissions">
                 {updatePermissionsMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Save Permissions
+                {t("Save Permissions")}
               </Button>
             </DialogFooter>
           </DialogContent>

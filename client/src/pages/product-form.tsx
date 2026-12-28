@@ -61,7 +61,7 @@ const positiveQuantityString = (label: string, allowEmpty = true) =>
   }, `${label} must be greater than 0 with up to 8 digits and 2 decimal places`);
 
 const pricingMethodSchema = z.object({
-  methodName: z.string().min(1, "Method name is required"),
+  methodName: z.string().min(1, t("Method name is required")),
   factor: z.string().optional().default("1"),
   retailPrice: positiveMoneyString("Retail price"),
   wholesalePrice: positiveMoneyString("Wholesale price"),
@@ -69,7 +69,7 @@ const pricingMethodSchema = z.object({
 });
 
 const productFormSchema = z.object({
-  name: z.string().trim().min(1, "Product name is required").max(250),
+  name: z.string().trim().min(1, t("Product name is required")).max(250),
   sku: z.string().trim().min(1, "SKU is required").max(100),
   barcode: z.string().trim().max(64).optional(),
   category: z.enum(["electrical", "cables", "lighting", "plumbing", "sanitary", "tools", "cement", "steel", "construction", "paint", "adhesives", "other"]),
@@ -79,16 +79,16 @@ const productFormSchema = z.object({
   retailPrice: positiveMoneyString("Retail price"),
   wholesalePrice: positiveMoneyString("Wholesale price"),
   costPrice: positiveMoneyString("Cost price"),
-  unit: z.string().min(1, "Base stock unit is required"),
+  unit: z.string().min(1, t("Base stock unit is required")),
   subUnitName: z.string().optional(),
   subUnitsPerUnit: positiveQuantityString("Sub units per base unit"),
   weightUnit: z.string().optional(),
   weightPerUnit: positiveQuantityString("Weight per base unit"),
   weightPerSubUnit: positiveQuantityString("Weight per sub unit"),
-  lowStockThreshold: z.string().min(1, "Low stock threshold is required").refine((value) => Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= 2147483647, "Low stock threshold must be 0 or higher"),
+  lowStockThreshold: z.string().min(1, t("Low stock threshold is required")).refine((value) => Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= 2147483647, t("Low stock threshold must be 0 or higher")),
   imageUrl: z.string().optional(),
   publicVisible:z.boolean().default(true),
-  pricingMethods: z.array(pricingMethodSchema).min(1, "At least one pricing method is required"),
+  pricingMethods: z.array(pricingMethodSchema).min(1, t("At least one pricing method is required")),
 }).superRefine((data, ctx) => {
   const hasSubUnitName = !!data.subUnitName?.trim();
   const hasSubUnitsPerUnit = !!data.subUnitsPerUnit?.trim();
@@ -195,7 +195,7 @@ export default function ProductFormPage() {
       const res = await fetch(`/api/products/${params.id}/sales-methods`, {
         credentials: "include",
       });
-      if (!res.ok) throw new Error("Failed to fetch pricing methods");
+      if (!res.ok) throw new Error(t("Failed to fetch pricing methods"));
       return res.json();
     },
   });
@@ -804,8 +804,8 @@ export default function ProductFormPage() {
                             <Input
                               placeholder={
                                 skuFormat === "simple"
-                                  ? "Ex. : ELE-CAB-042"
-                                  : "Ex. : ELE-CABLE-25-0421"
+                                  ? t("Ex. : ELE-CAB-042")
+                                  : t("Ex. : ELE-CABLE-25-0421")
                               }
                               data-testid="input-sku"
                               {...field}
@@ -846,8 +846,8 @@ export default function ProductFormPage() {
                             {isEditing
                               ? t("SKU cannot be changed after creation")
                               : skuFormat === "simple"
-                                ? "Format: CAT-NAM-SEQ (Ex. : ELE-CAB-042)"
-                                : "Format: CAT-NAME-VAR-OR-SEQ (Ex. : ELE-CABLE-25-0421)"}
+                                ? t("Format: CAT-NAM-SEQ (Ex. : ELE-CAB-042)")
+                                : t("Format: CAT-NAME-VAR-OR-SEQ (Ex. : ELE-CABLE-25-0421)")}
                           </FormDescription>
                           {field.value && (
                             <Badge variant="outline" className="text-xs font-mono">
@@ -930,10 +930,10 @@ export default function ProductFormPage() {
                             <SelectItem value="piece">{t("Pièce")}</SelectItem>
 <SelectItem value="metre">{t("Mètre")}</SelectItem>
 <SelectItem value="roll">{t("Rouleau")}</SelectItem>
-<SelectItem value="carton">Carton</SelectItem>
+<SelectItem value="carton">{t("Carton")}</SelectItem>
 <SelectItem value="set">{t("Ensemble")}</SelectItem>
 <SelectItem value="bundle">{t("Botte")}</SelectItem>
-<SelectItem value="tube">Tube</SelectItem>
+<SelectItem value="tube">{t("Tube")}</SelectItem>
 <SelectItem value="bucket">{t("Seau")}</SelectItem>
 <SelectItem value="tonne">{t("Tonne")}</SelectItem>
                             <SelectItem value="box">{t("Boîte")}</SelectItem>
@@ -962,7 +962,7 @@ export default function ProductFormPage() {
                           <FormItem>
                             <FormLabel>{t("Sous-unité")}</FormLabel>
                             <FormControl>
-                              <Input placeholder="Ex. : pièce" {...field} />
+                              <Input placeholder={t("Ex. : pièce")} {...field} />
                             </FormControl>
                             <FormDescription>{t("Optional pack level inside one")} {selectedUnit || 'unit'}.</FormDescription>
                             <FormMessage />
@@ -975,7 +975,7 @@ export default function ProductFormPage() {
                         name="subUnitsPerUnit"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>{subUnitName || 'Sub units'} {t("per")} {selectedUnit || 'unit'}</FormLabel>
+                            <FormLabel>{subUnitName || t("Sub units")} {t("per")} {selectedUnit || 'unit'}</FormLabel>
                             <FormControl>
                               <Input type="number" min="0" step="0.01" placeholder={t("e.g., 5")} {...field} />
                             </FormControl>
@@ -1015,7 +1015,7 @@ export default function ProductFormPage() {
                         name="weightPerUnit"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>{weightUnit || 'Weight'} {t("per")} {selectedUnit || 'unit'}</FormLabel>
+                            <FormLabel>{weightUnit || t("Weight")} {t("per")} {selectedUnit || 'unit'}</FormLabel>
                             <FormControl>
                               <Input type="number" min="0" step="0.01" placeholder={t("e.g., 20")} {...field} />
                             </FormControl>
@@ -1048,7 +1048,7 @@ export default function ProductFormPage() {
                       </FormLabel>
                       <FormControl>
                         <Input
-                          placeholder="Ex. : 2,5 mm² / modèle 20A"
+                          placeholder={t("Ex. : 2,5 mm² / modèle 20A")}
                           data-testid="input-variety"
                           {...field}
                         />

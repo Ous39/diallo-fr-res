@@ -20,11 +20,11 @@ import { format } from "date-fns";
 import type { CurrencyRate } from "@shared/schema";
 
 const currencies = [
-  { code: "USD", name: "US Dollar", symbol: "$" },
-  { code: "EUR", name: "Euro", symbol: "€" },
-  { code: "GBP", name: "British Pound", symbol: "£" },
-  { code: "GMD", name: "Dalasi gambien", symbol: "D" },
-  { code: "NGN", name: "Nigerian Naira", symbol: "₦" },
+  { code: "USD", name: t("US Dollar"), symbol: "$" },
+  { code: "EUR", name: t("Euro"), symbol: "€" },
+  { code: "GBP", name: t("British Pound"), symbol: "£" },
+  { code: "GMD", name: t("Dalasi gambien"), symbol: "D" },
+  { code: "NGN", name: t("Nigerian Naira"), symbol: "₦" },
 ];
 
 export default function CurrencyPage() {
@@ -57,7 +57,7 @@ export default function CurrencyPage() {
       const res = await apiRequest("PUT", `/api/currency-rates/${currency}`, { rate });
       if (!res.ok) {
         const error = await res.json();
-        throw new Error(error.message || "Failed to update rate");
+        throw new Error(error.message || t("Failed to update rate"));
       }
       return res.json();
     },
@@ -68,7 +68,7 @@ export default function CurrencyPage() {
       toast({ title: t("Exchange rate updated successfully") });
     },
     onError: (error: Error) => {
-      toast({ variant: "destructive", title: error.message || "Failed to update rate" });
+      toast({ variant: "destructive", title: error.message || t("Failed to update rate") });
     },
   });
 
@@ -109,7 +109,7 @@ export default function CurrencyPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Devises"
+        title={t("Devises")}
         description={t("Exchange rates and currency converter (XOF base)")}
       >
         <Button

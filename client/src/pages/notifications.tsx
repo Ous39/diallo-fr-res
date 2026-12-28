@@ -1,3 +1,4 @@
+import { serverText } from "@/lib/server-text";
 import { useResultsStart } from "@/hooks/use-results-start";
 import { useNotificationInbox, type InboxAlert } from "@/lib/notification-inbox";
 import { fr as french } from "date-fns/locale";
@@ -116,7 +117,7 @@ export default function NotificationsPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
       setSelectedIds(new Set());
       setShowBulkDeleteDialog(false);
-      toast({ title: `Deleted ${selectedIds.size} notification(s)` });
+      toast({ title: `${selectedIds.size} ${t("notification(s) deleted")}` });
     },
     onError: () => {
       toast({ title: t("Failed to delete some notifications"), variant: "destructive" });
@@ -132,7 +133,7 @@ export default function NotificationsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
       setSelectedIds(new Set());
-      toast({ title: `Marked ${selectedIds.size} notification(s) as read` });
+      toast({ title: `${selectedIds.size} ${t("notification(s) marked as read")}` });
     },
   });
 
@@ -146,7 +147,7 @@ export default function NotificationsPage() {
     if (search.trim()) {
       const lower = search.toLowerCase();
       result = result.filter(
-        (n) => n.title.toLowerCase().includes(lower) || n.message.toLowerCase().includes(lower)
+        (n) => `${n.title} ${n.message} ${serverText(n.title)} ${serverText(n.message)}`.toLowerCase().includes(lower)
       );
     }
     // Sort newest first
@@ -210,7 +211,7 @@ export default function NotificationsPage() {
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Notifications" description={t("View all your notifications")}>
+        <PageHeader title={t("Notifications")} description={t("View all your notifications")}>
           <Skeleton className="h-10 w-32" />
         </PageHeader>
         <div className="space-y-4">
@@ -241,7 +242,7 @@ export default function NotificationsPage() {
   return (
     <div className="space-y-6">
       {dialog}
-      <PageHeader title="Notifications" description={t("View all your notifications")}>
+      <PageHeader title={t("Notifications")} description={t("View all your notifications")}>
         <div className="flex flex-wrap gap-2">
           {anySelected && (
             <>
@@ -397,13 +398,13 @@ export default function NotificationsPage() {
                             if(!notification.isRead)markAsReadMutation.mutate(notification.id);
                           }}>
                           <div className="flex items-center gap-2">
-                            <h3 className="font-medium">{notification.title}</h3>
+                            <h3 className="font-medium">{serverText(notification.title)}</h3>
                             {!notification.isRead && (
                               <span className="h-2 w-2 rounded-full bg-primary" />
                             )}
                           </div>
                           <p className="text-sm text-muted-foreground">
-                            {notification.message}
+                            {serverText(notification.message)}
                           </p>
                           <div className="flex flex-wrap items-center gap-2 mt-1">
                             <Badge
@@ -460,7 +461,7 @@ export default function NotificationsPage() {
           </div>
           {totalPages > 1 && (
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t">
-              <div className="text-sm text-muted-foreground">{t("Showing")}{paginatedNotifications.length} {t("of")} {filteredNotifications.length} notifications
+              <div className="text-sm text-muted-foreground">{t("Showing")}{paginatedNotifications.length} {t("of")} {filteredNotifications.length} {t("notifications")}
               </div>
               <div className="flex items-center gap-2">
                 <Button
@@ -506,17 +507,17 @@ export default function NotificationsPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-destructive">
-              <Trash2 className="h-5 w-5" />{t("Delete")}{selectedIds.size} notification(s)
+              <Trash2 className="h-5 w-5" />{t("Delete")}{selectedIds.size} {t("notification(s)")}
             </DialogTitle>
             <DialogDescription>
-              This action cannot be undone. These notifications will be permanently deleted.
+              {t("This action cannot be undone. These notifications will be permanently deleted.")}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowBulkDeleteDialog(false)}>{t("Cancel")}</Button>
             <Button variant="destructive" onClick={handleBulkDelete}>
               {bulkDeleteMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Delete All
+              {t("Delete All")}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -73,23 +73,23 @@ import { useAuth } from "@/lib/auth-context";
 import type { Expense } from "@shared/schema";
 
 const expenseCategories = [
-  { value: "transport", label: "Transport" },
-  { value: "fuel", label: "Fuel" },
-  { value: "maintenance", label: "Maintenance" },
-  { value: "supplies", label: "Supplies" },
-  { value: "utilities", label: "Utilities" },
-  { value: "salary", label: "Salary" },
-  { value: "food", label: "Food" },
-  { value: "communication", label: "Communication" },
+  { value: "transport", label: t("Transport") },
+  { value: "fuel", label: t("Fuel") },
+  { value: "maintenance", label: t("Maintenance") },
+  { value: "supplies", label: t("Supplies") },
+  { value: "utilities", label: t("Utilities") },
+  { value: "salary", label: t("Salary") },
+  { value: "food", label: t("Food") },
+  { value: "communication", label: t("Communication") },
   { value: "other", label: t("Autre") },
 ];
 
 const expenseSchema = z.object({
   category: z.enum(["transport", "fuel", "maintenance", "supplies", "utilities", "salary", "food", "communication", "other"]),
-  amount: z.string().min(1, "Amount is required"),
-  description: z.string().min(1, "Description is required"),
+  amount: z.string().min(1, t("Amount is required")),
+  description: z.string().min(1, t("Description is required")),
   vendor: z.string().optional(),
-  expenseDate: z.string().min(1, "Date is required"),
+  expenseDate: z.string().min(1, t("Date is required")),
   notes: z.string().optional(),
 });
 
@@ -403,7 +403,7 @@ export default function ExpensesPage() {
                         </TableCell>
                         {isAdmin && (
                           <TableCell data-heading={t("Recorded By")}>
-                            {(expense as any).createdByName || "Unknown"}
+                            {(expense as any).createdByName || t("Unknown")}
                           </TableCell>
                         )}
                         <TableCell data-heading="" className="text-right">

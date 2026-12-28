@@ -57,7 +57,6 @@ const PagePermissionsPage = lazy(() => import("@/pages/page-permissions"));
 const WarehousePage = lazy(() => import("@/pages/warehouse"));
 const CreditorsPage = lazy(() => import("@/pages/creditors"));
 const DebtorsPage = lazy(() => import("@/pages/debtors"));
-const PublicPortalPage = lazy(() => import("@/pages/public-portal"));
 const BackDeskConsolePage = lazy(() => import("@/pages/backdesk-console"));
 const DeveloperStudioPage = lazy(() => import("@/pages/developer-studio"));
 const BranchesPage = lazy(() => import("@/pages/branches"));
@@ -801,7 +800,6 @@ function Router() {
           </AdminRoute>
         </ProtectedRoute>
       </Route>
-      <Route path="/public" component={PublicPortalPage} />
       <Route>
         <NotFound />
       </Route>
