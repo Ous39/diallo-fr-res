@@ -1095,7 +1095,7 @@ class SettlementService {
     for (const expenseId of expenseIds) {
       try {
         const expense = await this.storage.getExpense(expenseId);
-        if (!expense || expense.isApproved) continue;
+        if (!expense || expense.isApproved || await this.storage.settlementLocks(expense.shopId, expense.createdBy, expense.expenseDate)) continue;
 
         const approvedExpense = await this.storage.approveExpense(expenseId, approvedBy);
         if (approvedExpense) approvedCount++;
@@ -1342,20 +1342,24 @@ export class DatabaseStorage {
   }
 
   async getUserByEmail(email: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.email, email));
-    return user;
+    const wanted = email.trim();
+    // Older accounts may contain capital letters. An exact match wins.
+    const found = await db.select().from(users).where(sql`lower(${users.email}) = lower(${wanted})`).limit(2);
+    return found.find(user => user.email === wanted) ?? found[0];
   }
 
   async createUser(data: InsertUser): Promise<User> {
     const hashedPassword = await bcrypt.hash(data.password, 10);
     const [user] = await db.insert(users).values({
       ...data,
+      email: data.email.trim().toLowerCase(),
       password: hashedPassword,
     }).returning();
     return user;
   }
 
   async updateUser(id: number, data: Partial<InsertUser>): Promise<User | undefined> {
+    if (data.email) data = { ...data, email: data.email.trim().toLowerCase() };
     if (data.password) {
       data.password = await bcrypt.hash(data.password, 10);
     }
@@ -2612,6 +2616,18 @@ export class DatabaseStorage {
       .orderBy(desc(expenses.expenseDate));
   }
 
+  /** An approved settlement freezes the cash records it was based on. */
+  async settlementLocks(shopId: number | null, userId: number | null, day: Date): Promise<boolean> {
+    if (!shopId) return false;
+    const date = new Date(day).toISOString().slice(0, 10);
+    const [locked] = await db.select({ id: cashSettlements.id }).from(cashSettlements).where(and(
+      eq(cashSettlements.shopId, shopId), eq(cashSettlements.lockedPeriod, true),
+      or(sql`${cashSettlements.userId} is null`, eq(cashSettlements.userId, userId ?? -1)),
+      sql`${date}::date between ${cashSettlements.periodFrom}::date and ${cashSettlements.periodTo}::date`,
+    )).limit(1);
+    return !!locked;
+  }
+
   async createExpense(data: InsertExpense): Promise<Expense> {
     const [expense] = await db.insert(expenses).values(data).returning();
     return expense;
@@ -2841,7 +2857,7 @@ export class DatabaseStorage {
     return appointment;
   }
 
-  async getAllAppointments(): Promise<(Appointment & { customerName?: string; assignedToName?: string })[]> {
+  async getAllAppointments(shopId?: number): Promise<(Appointment & { customerName?: string; assignedToName?: string })[]> {
     const result = await db
       .select({
         appointment: appointments,
@@ -2852,6 +2868,7 @@ export class DatabaseStorage {
       .from(appointments)
       .leftJoin(customers, eq(appointments.customerId, customers.id))
       .leftJoin(users, eq(appointments.assignedTo, users.id))
+      .where(shopId ? sql`coalesce(${customers.shopId}, (select author.shop_id from users author where author.id = ${appointments.createdBy})) = ${shopId}` : undefined)
       .orderBy(desc(appointments.startTime));
 
     return result.map((r) => ({

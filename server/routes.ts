@@ -40,6 +40,7 @@ import { sendWhatsAppReceipt } from "./services/whatsapp";
 import { resolveMethodFactorFromProduct } from "@shared/unit-config";
 import { isAdminLikeRole, isBackDeskRole, isDeveloperRole, canRoleAssignTarget, canUserManageTarget, filterVisibleUsersForRole, getBackDeskAccessibleModules } from "./backdesk";
 import { registerBackDeskConsoleRoutes } from "./backdesk-console";
+import { loginDelay, loginFailed, loginSucceeded } from "./services/login-guard";
 
 declare module "express-session" {
   interface SessionData {
@@ -50,6 +51,7 @@ declare module "express-session" {
     };
     pendingTwoFactor?: {
       expiresAt: number;
+      failures?: number;
       userId: number;
       email: string;
     };
@@ -269,6 +271,14 @@ function normalizePagePermissionEntries(permissions: unknown): { pagePath: strin
   }
 
   return Array.from(seen.entries()).map(([pagePath, canAccess]) => ({ pagePath, canAccess }));
+}
+
+const unknownAccountHash = bcrypt.hashSync(crypto.randomBytes(16).toString("hex"), 10);
+
+// PostgreSQL refuses to delete a row that other records still reference.
+function hasHistory(error: unknown) {
+  const e = error as { code?: string; cause?: { code?: string } };
+  return e?.code === "23503" || e?.cause?.code === "23503";
 }
 
 function generateInvoiceNumber(): string {
@@ -686,6 +696,20 @@ export async function registerRoutes(
     } catch (error) {next(error);}
   });
 
+  // A mistyped or closed branch must never silently widen the view to every branch.
+  app.use("/api", async (req,res,next)=>{
+    const raw=req.query.shopId;
+    if (raw === undefined || raw === "" || raw === "all" || !req.session.userId) return next();
+    if (!/^[1-9]\d{0,9}$/.test(String(raw)) || !await getActiveShopOrNull(parseRequestedShopId(raw)))
+      return res.status(400).json({message:"Choisissez une boutique active / Select an active branch"});
+    next();
+  });
+  // Identifiers in the address are PostgreSQL integers.
+  for (const name of ["id","userId","customerId"]) app.param(name, (_req,res,next,value)=>{
+    if (!/^[1-9]\d{0,9}$/.test(value) || Number(value) > 2147483647) return res.status(400).json({message:"Invalid identifier"});
+    next();
+  });
+
   async function saveSession(req: Request): Promise<void> {
     await new Promise<void>((resolve, reject) => {
       req.session.save((err) => {
@@ -736,20 +760,25 @@ export async function registerRoutes(
       }
 
       const { email, password } = result.data;
+      const address = req.ip || "unknown";
+      const wait = loginDelay(email, address);
+      if (wait > 0) {
+        res.setHeader("Retry-After", String(Math.ceil(wait / 1000)));
+        return res.status(429).json({ message: "Trop de tentatives. Réessayez dans quelques minutes. / Too many attempts. Try again in a few minutes." });
+      }
       const user = await storage.getUserByEmail(email);
 
-      if (!user) {
-        return res.status(401).json({ message: "Invalid email or password" });
-      }
-
-      const passwordMatch = await bcrypt.compare(password, user.password);
-      if (!passwordMatch) {
+      // Compare against a dummy hash too, so the response time does not reveal which accounts exist.
+      const passwordMatch = await bcrypt.compare(password, user?.password ?? unknownAccountHash);
+      if (!user || !passwordMatch) {
+        loginFailed(email, address);
         return res.status(401).json({ message: "Invalid email or password" });
       }
 
       if (!user.isActive) {
         return res.status(403).json({ message: "Account is disabled" });
       }
+      loginSucceeded(email, address);
 
       // Check if 2FA is enabled
       if (user.twoFactorEnabled && user.twoFactorSecret) {
@@ -782,7 +811,7 @@ export async function registerRoutes(
   // Verify 2FA code during login
   app.post("/api/auth/verify-2fa", async (req, res) => {
     try {
-      const { code } = req.body;
+      const code = String(req.body?.code ?? "").trim();
 
       if (!req.session.pendingTwoFactor?.expiresAt || Date.now() >= req.session.pendingTwoFactor.expiresAt) {
         delete req.session.pendingTwoFactor;
@@ -811,6 +840,10 @@ export async function registerRoutes(
       }
 
       if (!isValid) {
+        // Five wrong codes send the visitor back to the password step.
+        const pending = req.session.pendingTwoFactor;
+        pending.failures = (pending.failures ?? 0) + 1;
+        if (pending.failures >= 5) { delete req.session.pendingTwoFactor; loginFailed(user.email, req.ip || "unknown"); }
         return res.status(401).json({ message: "Invalid verification code" });
       }
 
@@ -856,16 +889,21 @@ export async function registerRoutes(
 
   app.patch("/api/auth/profile", requireAuth, async (req, res) => {
     try {
-      const { firstName, lastName, email, phone } = req.body;
-      const user = await storage.updateUser(req.session.userId!, {
-        firstName,
-        lastName,
-        email,
-        phone,
-      });
+      const current = await storage.getUser(req.session.userId!);
+      // Staff identities are managed by an administrator, as on the profile page.
+      if (!current || !isAdminLikeRole(current.role)) return res.status(403).json({ message: "Ask an administrator to change your details" });
+      const parsed = z.object({
+        firstName: z.string().trim().min(1).max(100), lastName: z.string().trim().min(1).max(100),
+        email: z.string().trim().email().max(200), phone: z.string().trim().max(40).nullable().optional(),
+      }).safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ message: "Invalid profile data" });
+      const taken = await storage.getUserByEmail(parsed.data.email);
+      if (taken && taken.id !== current.id) return res.status(400).json({ message: "Email already in use" });
+      const user = await storage.updateUser(current.id, parsed.data);
       if (!user) {
         return res.status(404).json({ message: "User not found" });
       }
+      await logActivity(current.id, "updated profile", "user", current.id, undefined, req.ip);
       res.json(sanitizeUser(user));
     } catch (error) {
       res.status(500).json({ message: "Failed to update profile" });
@@ -874,7 +912,9 @@ export async function registerRoutes(
 
   app.patch("/api/auth/password", requireAuth, async (req, res) => {
     try {
-      const { currentPassword, newPassword } = req.body;
+      const parsed = z.object({ currentPassword: z.string().min(1), newPassword: z.string().min(8).max(72) }).safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ message: "Le nouveau mot de passe doit contenir au moins 8 caractères / Use at least 8 characters" });
+      const { currentPassword, newPassword } = parsed.data;
       const user = await storage.getUser(req.session.userId!);
       if (!user) {
         return res.status(404).json({ message: "User not found" });
@@ -886,6 +926,8 @@ export async function registerRoutes(
       }
 
       await storage.updateUser(user.id, { password: newPassword });
+      await invalidateOtherSessionsForUser(user.id, req.sessionID);
+      await logActivity(user.id, "changed password", "auth", undefined, undefined, req.ip);
       res.json({ message: "Password updated" });
     } catch (error) {
       res.status(500).json({ message: "Failed to update password" });
@@ -1378,6 +1420,9 @@ export async function registerRoutes(
       next();
     } catch (error) { next(error); }
   });
+  app.use("/api/follow-ups", requireAuth, requireApiPageAccess("/follow-ups"));
+  app.use("/api/appointments", requireAuth, requireApiPageAccess("/appointments"));
+  app.use("/api/settlement-history", requireAuth, requireApiPageAccess("/settlements"));
   app.use("/api/creditors", requireAuth, requireApiPageAccess("/creditors"));
   app.use("/api/debtors", requireAuth, requireApiPageAccess("/debtors"));
   app.use("/api/supplier-payments", requireAuth, requireApiPageAccess("/creditors"));
@@ -1696,7 +1741,9 @@ app.patch("/api/inventory/batches/:id", requireAuth, async (req, res) => {
   }
 });
 
-  // Suppliers
+  // Suppliers. The balance changes only through purchases and payments.
+  const supplierFields = insertSupplierSchema.pick({ name:true, contactPerson:true, email:true, phone:true, address:true, country:true, notes:true, isActive:true })
+    .extend({ name: z.string().trim().min(1).max(250) });
   app.get("/api/suppliers", requireAuth, async (req, res) => {
     try {
       const currentUser = await storage.getUser(req.session.userId!);
@@ -1710,19 +1757,16 @@ app.patch("/api/inventory/batches/:id", requireAuth, async (req, res) => {
 
   app.post("/api/suppliers", requireAdmin, async (req, res) => {
     try {
-      const result = insertSupplierSchema.safeParse({
-        ...req.body,
-        createdBy: req.session.userId,
-      });
+      const result = supplierFields.safeParse(req.body);
       if (!result.success) {
         return res.status(400).json({ message: "Invalid supplier data" });
       }
       const currentUser = await storage.getUser(req.session.userId!);
-      const supplier = await storage.createSupplier({ ...result.data, shopId: await resolveWriteShopId(req, currentUser) } as any);
+      const supplier = await storage.createSupplier({ ...result.data, createdBy: req.session.userId, shopId: await resolveWriteShopId(req, currentUser) } as any);
       await logActivity(req.session.userId, "created", "supplier", supplier.id, supplier.name, req.ip);
       res.status(201).json(supplier);
-    } catch (error) {
-      res.status(500).json({ message: "Failed to create supplier" });
+    } catch (error: any) {
+      res.status(error.status || 500).json({ message: error.status ? error.message : "Failed to create supplier" });
     }
   });
 
@@ -1739,7 +1783,7 @@ app.patch("/api/inventory/batches/:id", requireAuth, async (req, res) => {
         return res.status(403).json({ message: "You cannot update a supplier from another shop" });
       }
 
-      const result = insertSupplierSchema.partial().safeParse({ ...req.body, shopId: existing.shopId || writeShopId });
+      const result = supplierFields.partial().safeParse(req.body);
       if (!result.success) {
         return res.status(400).json({ message: "Invalid supplier data" });
       }
@@ -1751,8 +1795,9 @@ app.patch("/api/inventory/batches/:id", requireAuth, async (req, res) => {
       await logActivity(req.session.userId, "updated", "supplier", supplier.id, supplier.name, req.ip);
       res.json(supplier);
     } catch (error) {
-      console.error("Supplier update error:", error);
-      res.status(500).json({ message: "Failed to update supplier" });
+      const status = (error as any).status;
+      if (!status) console.error("Supplier update error:", error);
+      res.status(status || 500).json({ message: status ? (error as Error).message : "Failed to update supplier" });
     }
   });
 
@@ -1770,6 +1815,7 @@ app.patch("/api/inventory/batches/:id", requireAuth, async (req, res) => {
       await logActivity(req.session.userId, "deleted", "supplier", supplierId, supplier.name, req.ip);
       res.json({ message: "Supplier deleted" });
     } catch (error) {
+      if (hasHistory(error)) return res.status(409).json({ code: "HAS_HISTORY", message: "Ce fournisseur a un historique. Désactivez-le au lieu de le supprimer. / This supplier has history. Deactivate it instead." });
       console.error("Supplier delete error:", error);
       res.status(500).json({ message: "Failed to delete supplier" });
     }
@@ -1801,8 +1847,23 @@ app.patch("/api/inventory/batches/:id", requireAuth, async (req, res) => {
   const customerFields = insertCustomerSchema.pick({
     name:true, phone:true, type:true, contactPerson:true, email:true, address:true,
     creditLimit:true, notes:true, isActive:true,
-  }).extend({name:z.string().trim().min(1), phone:z.string().trim()});
+  }).extend({name:z.string().trim().min(1), phone:z.string().trim(), creditLimit:z.string().regex(/^\d{1,8}(\.\d{1,2})?$/).nullable().optional()});
 
+  // Shared counter customers have no branch. Everything else belongs to one.
+  async function scopedCustomer(req: Request, res: Response, id: number) {
+    const [user, customer] = await Promise.all([storage.getUser(req.session.userId!), storage.getCustomer(id)]);
+    const scope = user && await resolveRequestedShopId(req, user);
+    const allowed = customer && user?.isActive && (customer.isDefault || (scope ? customer.shopId === scope : isAdminLikeRole(user.role)));
+    if (!allowed) { res.status(404).json({ message: "Customer not found" }); return; }
+    return customer;
+  }
+  async function creditLimitAllowed(req: Request, res: Response, requested: unknown, current: unknown) {
+    if (requested === undefined || Number(requested || 0) === Number(current || 0)) return true;
+    const user = await storage.getUser(req.session.userId!);
+    if (isAdminLikeRole(user?.role)) return true;
+    res.status(403).json({ message: "Seul un administrateur peut modifier la limite de crédit / Only an administrator can change a credit limit" });
+    return false;
+  }
   function customerError(res: Response, error: unknown, fallback: string) {
     if (error instanceof DuplicateCustomerPhone) {
       return res.status(409).json({code:"DUPLICATE_PHONE", message:error.message, customerId:error.existing.id});
@@ -1826,11 +1887,8 @@ app.patch("/api/inventory/batches/:id", requireAuth, async (req, res) => {
 
   app.get("/api/customers/:id", requireAuth, async (req, res) => {
     try {
-      const customer = await storage.getCustomer(parseInt(req.params.id));
-      if (!customer) {
-        return res.status(404).json({ message: "Customer not found" });
-      }
-      res.json(customer);
+      const customer = await scopedCustomer(req, res, Number(req.params.id));
+      if (customer) res.json(customer);
     } catch (error) {
       res.status(500).json({ message: "Failed to get customer" });
     }
@@ -1842,6 +1900,7 @@ app.patch("/api/inventory/batches/:id", requireAuth, async (req, res) => {
       if (!result.success) {
         return res.status(400).json({ message: "Invalid customer data", errors: result.error.issues });
       }
+      if (!await creditLimitAllowed(req, res, result.data.creditLimit, 0)) return;
       const currentUser = await storage.getUser(req.session.userId!);
       const customer = await storage.createCustomer({ ...result.data, createdBy:req.session.userId, shopId: await resolveWriteShopId(req, currentUser) });
       await logActivity(req.session.userId, "created", "customer", customer.id, customer.name, req.ip);
@@ -1873,6 +1932,7 @@ app.patch("/api/inventory/batches/:id", requireAuth, async (req, res) => {
       if (existing.isSystem || existing.isDefault) return res.status(403).json({message:"System customer"});
       const result = customerFields.partial().safeParse(req.body);
       if (!result.success) return res.status(400).json({message:"Invalid customer data"});
+      if (!await creditLimitAllowed(req, res, result.data.creditLimit, existing.creditLimit)) return;
       const customer = await storage.updateCustomer(existing.id, result.data);
       if (!customer) {
         return res.status(404).json({ message: "Customer not found" });
@@ -1886,10 +1946,14 @@ app.patch("/api/inventory/batches/:id", requireAuth, async (req, res) => {
 
   app.delete("/api/customers/:id", requireAdmin, async (req, res) => {
     try {
-      await storage.deleteCustomer(parseInt(req.params.id));
+      const customer = await scopedCustomer(req, res, Number(req.params.id));
+      if (!customer) return;
+      if (customer.isSystem || customer.isDefault) return res.status(403).json({message:"System customer"});
+      await storage.deleteCustomer(customer.id);
       await logActivity(req.session.userId, "deleted", "customer", parseInt(req.params.id), undefined, req.ip);
       res.json({ message: "Customer deleted" });
     } catch (error) {
+      if (hasHistory(error)) return res.status(409).json({ code: "HAS_HISTORY", message: "Ce client a un historique. Désactivez-le au lieu de le supprimer. / This customer has history. Deactivate it instead." });
       res.status(500).json({ message: "Failed to delete customer" });
     }
   });
@@ -3646,8 +3710,7 @@ app.get("/api/settlements", requireAuth, async (req, res) => {
   } catch (error) {
     console.error("Settlement error:", error);
     res.status(500).json({ 
-      message: "Failed to get settlement data", 
-      error: (error as Error).message 
+      message: "Failed to get settlement data" 
     });
   }
 });
@@ -3701,8 +3764,7 @@ app.get("/api/settlements/details", requireAuth, async (req, res) => {
   } catch (error) {
     console.error("Settlement details error:", error);
     res.status(500).json({ 
-      message: "Failed to get settlement details", 
-      error: (error as Error).message 
+      message: "Failed to get settlement details" 
     });
   }
 });
@@ -3763,8 +3825,7 @@ app.post("/api/settlements/notes", requireAuth, async (req, res) => {
   } catch (error) {
     console.error("Save settlement notes error:", error);
     res.status(500).json({ 
-      message: "Failed to save notes", 
-      error: (error as Error).message 
+      message: "Failed to save notes" 
     });
   }
 });
@@ -3806,8 +3867,7 @@ app.get("/api/settlements/notes", requireAuth, async (req, res) => {
   } catch (error) {
     console.error("Get settlement notes error:", error);
     res.status(500).json({ 
-      message: "Failed to get notes", 
-      error: (error as Error).message 
+      message: "Failed to get notes" 
     });
   }
 });
@@ -3864,8 +3924,7 @@ app.get("/api/settlements/reconcile", requireAuth, async (req, res) => {
   } catch (error) {
     console.error("Settlement reconcile error:", error);
     res.status(500).json({ 
-      message: "Failed to reconcile settlement", 
-      error: (error as Error).message 
+      message: "Failed to reconcile settlement" 
     });
   }
 });
@@ -3944,8 +4003,7 @@ app.post("/api/settlements/reconcile", requireAuth, async (req, res) => {
   } catch (error) {
     console.error("Settlement reconcile error:", error);
     res.status(500).json({ 
-      message: "Failed to reconcile settlement", 
-      error: (error as Error).message 
+      message: "Failed to reconcile settlement" 
     });
   }
 });
@@ -3999,8 +4057,7 @@ app.get("/api/settlements/advanced-summary", requireAuth, async (req, res) => {
   } catch (error) {
     console.error("Advanced settlement summary error:", error);
     res.status(500).json({
-      message: "Failed to load advanced settlement summary",
-      error: (error as Error).message,
+      message: "Failed to load advanced settlement summary"
     });
   }
 });
@@ -4030,8 +4087,7 @@ app.get("/api/settlements/advanced", requireAuth, async (req, res) => {
   } catch (error) {
     console.error("Advanced settlements list error:", error);
     res.status(500).json({
-      message: "Failed to load saved settlements",
-      error: (error as Error).message,
+      message: "Failed to load saved settlements"
     });
   }
 });
@@ -4179,8 +4235,7 @@ app.post("/api/settlements/advanced", requireAuth, async (req, res) => {
     if (error instanceof Error && error.message === "SETTLEMENT_EXISTS") return res.status(409).json({ message: "A settlement for this period is already submitted or approved." });
     console.error("Create advanced settlement error:", error);
     res.status(500).json({
-      message: "Failed to save advanced settlement",
-      error: (error as Error).message,
+      message: "Failed to save advanced settlement"
     });
   }
 });
@@ -4231,8 +4286,7 @@ app.post("/api/settlements/advanced/:id/approve", requireAdmin, async (req, res)
     if (error instanceof Error && error.message === "SETTLEMENT_EXISTS") return res.status(409).json({ message: "This settlement is already locked or reviewed." });
     console.error("Approve advanced settlement error:", error);
     res.status(500).json({
-      message: "Failed to update advanced settlement",
-      error: (error as Error).message,
+      message: "Failed to update advanced settlement"
     });
   }
 });
@@ -4301,8 +4355,7 @@ app.get("/api/settlements/export", requireAuth, async (req, res) => {
   } catch (error) {
     console.error("Settlement export error:", error);
     res.status(500).json({ 
-      message: "Failed to export settlements", 
-      error: (error as Error).message 
+      message: "Failed to export settlements" 
     });
   }
 });
@@ -4373,8 +4426,7 @@ app.post("/api/settlements/bulk-approve-expenses", requireAdmin, async (req, res
   } catch (error) {
     console.error("Bulk approve expenses error:", error);
     res.status(500).json({ 
-      message: "Failed to bulk approve expenses", 
-      error: (error as Error).message 
+      message: "Failed to bulk approve expenses" 
     });
   }
 });
@@ -4438,8 +4490,7 @@ app.get("/api/settlements/reconciliation-summary", requireAuth, async (req, res)
   } catch (error) {
     console.error("Reconciliation summary error:", error);
     res.status(500).json({ 
-      message: "Failed to get reconciliation summary", 
-      error: (error as Error).message 
+      message: "Failed to get reconciliation summary" 
     });
   }
 });
@@ -4712,12 +4763,12 @@ function toExcelXml(rows: Record<string, any>[]): string {
       const currentUser = await storage.getUser(req.session.userId!);
       const { email, password, firstName, lastName, role, phone, shopId } = req.body;
 
-      if (!email || !password || !firstName || !lastName) {
+      if (!z.string().trim().email().safeParse(email).success || !password || !firstName || !lastName) {
         return res.status(400).json({ message: "Missing required fields" });
       }
 
-      if (password.length < 6) {
-        return res.status(400).json({ message: "Password must be at least 6 characters" });
+      if (typeof password !== "string" || password.length < 8 || password.length > 72) {
+        return res.status(400).json({ message: "Le mot de passe doit contenir au moins 8 caractères / Password must be at least 8 characters" });
       }
 
       const targetRole = role || "employee";
@@ -4835,13 +4886,22 @@ function toExcelXml(rows: Record<string, any>[]): string {
       }
 
       if (password) {
-        if (password.length < 6) {
-          return res.status(400).json({ message: "Password must be at least 6 characters" });
+        if (typeof password !== "string" || password.length < 8 || password.length > 72) {
+          return res.status(400).json({ message: "Le mot de passe doit contenir au moins 8 caractères / Password must be at least 8 characters" });
         }
         updateData.password = password;
       }
 
+      if (email !== undefined) {
+        if (!z.string().trim().email().safeParse(email).success) return res.status(400).json({ message: "Invalid email address" });
+        const taken = await storage.getUserByEmail(email);
+        if (taken && taken.id !== userId) return res.status(400).json({ message: "Email already in use" });
+      }
+      if (userId === req.session.userId && isActive === false) return res.status(400).json({ message: "Cannot deactivate your own account" });
       const updated = await storage.updateUser(userId, updateData);
+      // New password, role, branch or status: old sessions must sign in again.
+      if (password || isActive === false || (role !== undefined && role !== user.role) || (updateData.shopId !== undefined && updateData.shopId !== user.shopId))
+        await invalidateOtherSessionsForUser(userId, userId === req.session.userId ? req.sessionID : "");
 
       if (!updated) {
         return res.status(404).json({ message: "User not found" });
@@ -5053,6 +5113,7 @@ function toExcelXml(rows: Record<string, any>[]): string {
   app.get("/api/ui-config", requireAuth, async (req, res) => {
     try {
       const settings = await storage.getAllSettings();
+      const viewer = await storage.getUser(req.session.userId!);
       const map = new Map(settings.map((item) => [item.key, item.value]));
       res.json({
         primaryHsl: map.get("ui_primary_hsl") || "211 71% 31%",
@@ -5066,7 +5127,7 @@ function toExcelXml(rows: Record<string, any>[]): string {
         animationLevel: map.get("ui_animation_level") || "full",
         receiptBrandLock: (map.get("ui_receipt_brand_lock") || "true") === "true",
         developerModeEnabled: (map.get("developer_mode_enabled") || "true") === "true",
-        handoffNotes: map.get("developer_handoff_notes") || "",
+        handoffNotes: isBackDeskRole(viewer?.role) || isDeveloperRole(viewer?.role) ? map.get("developer_handoff_notes") || "" : "",
       });
     } catch (error) {
       res.status(500).json({ message: "Failed to load UI configuration" });
@@ -5252,8 +5313,14 @@ function toExcelXml(rows: Record<string, any>[]): string {
     }
   });
 
+  // Limits set by the owner have their own Back Desk screen and are never writable here.
+  const editableSetting = new RegExp(`^(?:business_[a-z_]{1,60}|receipt_[a-z0-9_]{1,60}|${policyKey})$`);
   app.post("/api/settings", requireAdmin, async (req, res) => {
     try {
+      const input = z.object({ key: z.string(), value: z.string().max(200000).or(z.record(z.string(), z.unknown())), description: z.string().max(300).nullish() }).safeParse(req.body);
+      if (!input.success) return res.status(400).json({message:"Invalid setting"});
+      if (!editableSetting.test(input.data.key)) return res.status(403).json({message:"This setting cannot be changed here"});
+      req.body = input.data;
       if(req.body.key===policyKey){
         const policy=parsePolicy(req.body.value);
         if(!policy)return res.status(400).json({message:"Invalid time limits"});
@@ -5269,16 +5336,28 @@ function toExcelXml(rows: Record<string, any>[]): string {
         req.body.value=logo;
       }
       const setting = await storage.upsertSetting({
-        ...req.body,
+        key: req.body.key, value: String(req.body.value), description: req.body.description,
         updatedBy: req.session.userId,
       });
+      await logActivity(req.session.userId, "updated setting", "settings", undefined, req.body.key, req.ip);
       res.json(setting);
     } catch (error) {
       res.status(500).json({ message: "Failed to update setting" });
     }
   });
 
-  // Expenses
+  // Expenses. Approval, author and branch are never taken from the request.
+  const expenseFields = z.object({
+    category: insertExpenseSchema.shape.category,
+    amount: z.union([z.string(), z.number()]).transform(String).refine(v => /^\d{1,8}(\.\d{1,2})?$/.test(v) && Number(v) > 0),
+    description: z.string().trim().min(1).max(500), vendor: z.string().trim().max(200).nullish(),
+    receiptUrl: z.string().trim().max(500).nullish(), notes: z.string().trim().max(2000).nullish(),
+    expenseDate: z.union([z.string(), z.date()]).transform(v => new Date(v)).refine(v => Number.isFinite(v.getTime())),
+  });
+  function manageableExpense(user: { id: number; role: string; shopId: number | null } | undefined, expense: { createdBy: number | null }) {
+    return !!user && (isAdminLikeRole(user.role) || expense.createdBy === user.id);
+  }
+  const lockedMessage = { code: "SETTLEMENT_LOCKED", message: "Cette période est clôturée. / This period is covered by an approved settlement." };
   app.get("/api/expenses", requireAuth, async (req, res) => {
     try {
       const user = await storage.getUser(req.session.userId!);
@@ -5297,7 +5376,7 @@ function toExcelXml(rows: Record<string, any>[]): string {
         return res.status(404).json({ message: "Expense not found" });
       }
       const user = await storage.getUser(req.session.userId!);
-      if (user?.role !== "admin" && expense.createdBy !== req.session.userId) {
+      if (!manageableExpense(user, expense)) {
         return res.status(403).json({ message: "Access denied" });
       }
       res.json(expense);
@@ -5311,12 +5390,7 @@ function toExcelXml(rows: Record<string, any>[]): string {
       if (!(await requireActionPermission(req, res, "expenses.create"))) return;
       const currentUser = await storage.getUser(req.session.userId!);
       if (!currentUser) return res.status(401).json({ message: "User not found" });
-      const parseResult = insertExpenseSchema.safeParse({
-        ...req.body,
-        expenseDate: new Date(req.body.expenseDate),
-        createdBy: req.session.userId,
-        shopId: await resolveWriteShopId(req, currentUser),
-      });
+      const parseResult = expenseFields.safeParse(req.body);
 
       if (!parseResult.success) {
         return res.status(400).json({ 
@@ -5325,7 +5399,9 @@ function toExcelXml(rows: Record<string, any>[]): string {
         });
       }
 
-      const expense = await storage.createExpense(parseResult.data);
+      const entry = { ...parseResult.data, createdBy: currentUser.id, shopId: await resolveWriteShopId(req, currentUser) };
+      if (await storage.settlementLocks(entry.shopId, entry.createdBy, entry.expenseDate)) return res.status(409).json(lockedMessage);
+      const expense = await storage.createExpense(entry);
       await logActivity(req.session.userId!, "created expense", "expense", expense.id, `${expense.category}: ${expense.amount} XOF`, req.ip);
 
       // Create notification for expense
@@ -5340,8 +5416,9 @@ function toExcelXml(rows: Record<string, any>[]): string {
 
       res.status(201).json(expense);
     } catch (error) {
-      console.error("Create expense error:", error);
-      res.status(500).json({ message: "Failed to create expense" });
+      const status = (error as any).status;
+      if (!status) console.error("Create expense error:", error);
+      res.status(status || 500).json({ message: status ? (error as Error).message : "Failed to create expense" });
     }
   });
 
@@ -5353,17 +5430,17 @@ function toExcelXml(rows: Record<string, any>[]): string {
         return res.status(404).json({ message: "Expense not found" });
       }
       const user = await storage.getUser(req.session.userId!);
-      if (user?.role !== "admin" && expense.createdBy !== req.session.userId) {
+      if (!manageableExpense(user, expense)) {
         return res.status(403).json({ message: "Access denied" });
       }
-      if (expense.isApproved && user?.role !== "admin") {
+      if (expense.isApproved && !isAdminLikeRole(user?.role)) {
         return res.status(403).json({ message: "Cannot edit approved expense" });
       }
-      const updateData = { ...req.body };
-      if (updateData.expenseDate) {
-        updateData.expenseDate = new Date(updateData.expenseDate);
-      }
-      const updated = await storage.updateExpense(parseInt(req.params.id), updateData);
+      const changes = expenseFields.partial().safeParse(req.body);
+      if (!changes.success) return res.status(400).json({ message: "Invalid expense data", errors: changes.error.flatten().fieldErrors });
+      for (const day of [expense.expenseDate, changes.data.expenseDate ?? expense.expenseDate])
+        if (await storage.settlementLocks(expense.shopId, expense.createdBy, day)) return res.status(409).json(lockedMessage);
+      const updated = await storage.updateExpense(expense.id, changes.data);
       await logActivity(req.session.userId!, "updated expense", "expense", expense.id, undefined, req.ip);
       res.json(updated);
     } catch (error) {
@@ -5379,13 +5456,14 @@ function toExcelXml(rows: Record<string, any>[]): string {
         return res.status(404).json({ message: "Expense not found" });
       }
       const user = await storage.getUser(req.session.userId!);
-      if (user?.role !== "admin" && expense.createdBy !== req.session.userId) {
+      if (!manageableExpense(user, expense)) {
         return res.status(403).json({ message: "Access denied" });
       }
-      if (expense.isApproved && user?.role !== "admin") {
+      if (expense.isApproved && !isAdminLikeRole(user?.role)) {
         return res.status(403).json({ message: "Cannot delete approved expense" });
       }
-      await storage.deleteExpense(parseInt(req.params.id));
+      if (await storage.settlementLocks(expense.shopId, expense.createdBy, expense.expenseDate)) return res.status(409).json(lockedMessage);
+      await storage.deleteExpense(expense.id);
       await logActivity(req.session.userId!, "deleted expense", "expense", expense.id, undefined, req.ip);
       res.json({ message: "Expense deleted" });
     } catch (error) {
@@ -5395,7 +5473,9 @@ function toExcelXml(rows: Record<string, any>[]): string {
 
   app.post("/api/expenses/:id/approve", requireAdmin, async (req, res) => {
     try {
-      const expense = await storage.approveExpense(parseInt(req.params.id), req.session.userId!);
+      const pending = await storage.getExpense(Number(req.params.id));
+      if (pending && await storage.settlementLocks(pending.shopId, pending.createdBy, pending.expenseDate)) return res.status(409).json(lockedMessage);
+      const expense = pending && await storage.approveExpense(pending.id, req.session.userId!);
       if (!expense) {
         return res.status(404).json({ message: "Expense not found" });
       }
@@ -5457,6 +5537,14 @@ function toExcelXml(rows: Record<string, any>[]): string {
   });
 
   // Follow-up Routes
+  const followUpFields = insertFollowUpSchema.pick({ customerId:true, type:true, subject:true, notes:true, dueDate:true, status:true, assignedTo:true })
+    .extend({ subject: z.string().trim().min(1).max(300), dueDate: z.union([z.string(), z.date()]).transform(v => new Date(v)).refine(v => Number.isFinite(v.getTime())) });
+  async function scopedFollowUp(req: Request, res: Response) {
+    const [user, item] = await Promise.all([storage.getUser(req.session.userId!), storage.getFollowUp(Number(req.params.id))]);
+    const scope = user && await resolveRequestedShopId(req, user);
+    if (!item || !user || (scope ? item.shopId !== scope : !isAdminLikeRole(user.role))) { res.status(404).json({ message: "Follow-up not found" }); return; }
+    return item;
+  }
   app.get("/api/follow-ups", requireAuth, async (req, res) => {
     try {
       const currentUser = await storage.getUser(req.session.userId!);
@@ -5471,11 +5559,8 @@ function toExcelXml(rows: Record<string, any>[]): string {
 
   app.get("/api/follow-ups/:id", requireAuth, async (req, res) => {
     try {
-      const followUp = await storage.getFollowUp(parseInt(req.params.id));
-      if (!followUp) {
-        return res.status(404).json({ message: "Follow-up not found" });
-      }
-      res.json(followUp);
+      const followUp = await scopedFollowUp(req, res);
+      if (followUp) res.json(followUp);
     } catch (error) {
       console.error("Get follow-up error:", error);
       res.status(500).json({ message: "Failed to get follow-up" });
@@ -5484,6 +5569,7 @@ function toExcelXml(rows: Record<string, any>[]): string {
 
   app.get("/api/customers/:id/follow-ups", requireAuth, async (req, res) => {
     try {
+      if (!await scopedCustomer(req, res, Number(req.params.id))) return;
       const followUps = await storage.getCustomerFollowUps(parseInt(req.params.id));
       res.json(followUps);
     } catch (error) {
@@ -5494,17 +5580,12 @@ function toExcelXml(rows: Record<string, any>[]): string {
 
   app.post("/api/follow-ups", requireAuth, async (req, res) => {
     try {
-      // Parse dueDate string to Date object before validation
-      const bodyWithParsedDate = {
-        ...req.body,
-        dueDate: req.body.dueDate ? new Date(req.body.dueDate) : undefined,
-      };
-
-      const result = insertFollowUpSchema.safeParse(bodyWithParsedDate);
+      const result = followUpFields.safeParse(req.body);
       if (!result.success) {
         return res.status(400).json({ message: "Invalid data", errors: result.error.issues });
       }
 
+      if (!await scopedCustomer(req, res, result.data.customerId)) return;
       const currentUser = await storage.getUser(req.session.userId!);
       const followUp = await storage.createFollowUp({
         ...result.data,
@@ -5534,13 +5615,12 @@ function toExcelXml(rows: Record<string, any>[]): string {
 
   app.put("/api/follow-ups/:id", requireAuth, async (req, res) => {
     try {
-      // Parse dueDate string to Date object if provided
-      const updateData = {
-        ...req.body,
-        dueDate: req.body.dueDate ? new Date(req.body.dueDate) : undefined,
-      };
-
-      const followUp = await storage.updateFollowUp(parseInt(req.params.id), updateData);
+      const existing = await scopedFollowUp(req, res);
+      if (!existing) return;
+      const changes = followUpFields.partial().safeParse(req.body);
+      if (!changes.success) return res.status(400).json({ message: "Invalid data", errors: changes.error.issues });
+      if (changes.data.customerId !== undefined && changes.data.customerId !== existing.customerId && !await scopedCustomer(req, res, changes.data.customerId)) return;
+      const followUp = await storage.updateFollowUp(existing.id, changes.data);
       if (!followUp) {
         return res.status(404).json({ message: "Follow-up not found" });
       }
@@ -5554,6 +5634,7 @@ function toExcelXml(rows: Record<string, any>[]): string {
 
   app.post("/api/follow-ups/:id/complete", requireAuth, async (req, res) => {
     try {
+      if (!await scopedFollowUp(req, res)) return;
       const followUp = await storage.completeFollowUp(parseInt(req.params.id), req.session.userId!);
       if (!followUp) {
         return res.status(404).json({ message: "Follow-up not found" });
@@ -5568,6 +5649,7 @@ function toExcelXml(rows: Record<string, any>[]): string {
 
   app.delete("/api/follow-ups/:id", requireAuth, async (req, res) => {
     try {
+      if (!await scopedFollowUp(req, res)) return;
       await storage.deleteFollowUp(parseInt(req.params.id));
       await logActivity(req.session.userId, "deleted follow-up", "follow_up", parseInt(req.params.id));
       res.json({ message: "Follow-up deleted" });
@@ -5577,10 +5659,19 @@ function toExcelXml(rows: Record<string, any>[]): string {
     }
   });
 
-  // Appointment Routes
+  // Appointment Routes. The branch comes from the customer, or from the person who created it.
+  const moment = z.union([z.string(), z.date()]).transform(v => new Date(v)).refine(v => Number.isFinite(v.getTime()));
+  const appointmentFields = insertAppointmentSchema.pick({ customerId:true, title:true, description:true, location:true, status:true, assignedTo:true })
+    .extend({ title: z.string().trim().min(1).max(300), startTime: moment, endTime: moment });
+  async function appointmentScope(req: Request) { return resolveRequestedShopId(req, (await storage.getUser(req.session.userId!))!); }
+  async function scopedAppointment(req: Request, res: Response) {
+    const item = (await storage.getAllAppointments(await appointmentScope(req))).find(a => a.id === Number(req.params.id));
+    if (!item) res.status(404).json({ message: "Appointment not found" });
+    return item;
+  }
   app.get("/api/appointments", requireAuth, async (req, res) => {
     try {
-      const appointments = await storage.getAllAppointments();
+      const appointments = await storage.getAllAppointments(await appointmentScope(req));
       res.json(appointments);
     } catch (error) {
       console.error("Get appointments error:", error);
@@ -5590,11 +5681,8 @@ function toExcelXml(rows: Record<string, any>[]): string {
 
   app.get("/api/appointments/:id", requireAuth, async (req, res) => {
     try {
-      const appointment = await storage.getAppointment(parseInt(req.params.id));
-      if (!appointment) {
-        return res.status(404).json({ message: "Appointment not found" });
-      }
-      res.json(appointment);
+      const appointment = await scopedAppointment(req, res);
+      if (appointment) res.json(appointment);
     } catch (error) {
       console.error("Get appointment error:", error);
       res.status(500).json({ message: "Failed to get appointment" });
@@ -5603,6 +5691,7 @@ function toExcelXml(rows: Record<string, any>[]): string {
 
   app.get("/api/customers/:id/appointments", requireAuth, async (req, res) => {
     try {
+      if (!await scopedCustomer(req, res, Number(req.params.id))) return;
       const appointments = await storage.getCustomerAppointments(parseInt(req.params.id));
       res.json(appointments);
     } catch (error) {
@@ -5613,11 +5702,12 @@ function toExcelXml(rows: Record<string, any>[]): string {
 
   app.post("/api/appointments", requireAuth, async (req, res) => {
     try {
-      const result = insertAppointmentSchema.safeParse(req.body);
+      const result = appointmentFields.safeParse(req.body);
       if (!result.success) {
         return res.status(400).json({ message: "Invalid data", errors: result.error.issues });
       }
 
+      if (result.data.customerId && !await scopedCustomer(req, res, result.data.customerId)) return;
       const appointment = await storage.createAppointment({
         ...result.data,
         createdBy: req.session.userId!,
@@ -5633,7 +5723,10 @@ function toExcelXml(rows: Record<string, any>[]): string {
 
   app.put("/api/appointments/:id", requireAuth, async (req, res) => {
     try {
-      const appointment = await storage.updateAppointment(parseInt(req.params.id), req.body);
+      if (!await scopedAppointment(req, res)) return;
+      const changes = appointmentFields.partial().safeParse(req.body);
+      if (!changes.success) return res.status(400).json({ message: "Invalid data", errors: changes.error.issues });
+      const appointment = await storage.updateAppointment(parseInt(req.params.id), changes.data);
       if (!appointment) {
         return res.status(404).json({ message: "Appointment not found" });
       }
@@ -5647,6 +5740,7 @@ function toExcelXml(rows: Record<string, any>[]): string {
 
   app.delete("/api/appointments/:id", requireAuth, async (req, res) => {
     try {
+      if (!await scopedAppointment(req, res)) return;
       await storage.deleteAppointment(parseInt(req.params.id));
       await logActivity(req.session.userId, "deleted appointment", "appointment", parseInt(req.params.id));
       res.json({ message: "Appointment deleted" });
@@ -5680,7 +5774,7 @@ function toExcelXml(rows: Record<string, any>[]): string {
   app.get("/api/custom-pages/:id", requireAuth, async (req, res) => {
     try {
       const page = await storage.getCustomPage(parseInt(req.params.id));
-      if (!page) {
+      if (!page || (!page.isPublished && !isAdminLikeRole((await storage.getUser(req.session.userId!))?.role))) {
         return res.status(404).json({ message: "Page not found" });
       }
       res.json(page);
@@ -5693,7 +5787,7 @@ function toExcelXml(rows: Record<string, any>[]): string {
   app.get("/api/custom-pages/slug/:slug", requireAuth, async (req, res) => {
     try {
       const page = await storage.getCustomPageBySlug(req.params.slug);
-      if (!page) {
+      if (!page || (!page.isPublished && !isAdminLikeRole((await storage.getUser(req.session.userId!))?.role))) {
         return res.status(404).json({ message: "Page not found" });
       }
       res.json(page);
@@ -5725,7 +5819,9 @@ function toExcelXml(rows: Record<string, any>[]): string {
 
   app.put("/api/custom-pages/:id", requireAdmin, async (req, res) => {
     try {
-      const page = await storage.updateCustomPage(parseInt(req.params.id), req.body);
+      const changes = insertCustomPageSchema.partial().omit({ createdBy: true }).safeParse(req.body);
+      if (!changes.success) return res.status(400).json({ message: "Invalid data", errors: changes.error.issues });
+      const page = await storage.updateCustomPage(parseInt(req.params.id), changes.data);
       if (!page) {
         return res.status(404).json({ message: "Page not found" });
       }
@@ -5944,6 +6040,7 @@ function toExcelXml(rows: Record<string, any>[]): string {
   // Customer Custom Field Values
   app.get("/api/customers/:customerId/custom-fields", requireAuth, async (req, res) => {
     try {
+      if (!await scopedCustomer(req, res, Number(req.params.customerId))) return;
       const values = await storage.getCustomerCustomFieldValues(parseInt(req.params.customerId));
       res.json(values);
     } catch (error) {
@@ -6003,7 +6100,7 @@ function toExcelXml(rows: Record<string, any>[]): string {
         lastName: z.string().min(1).optional(),
         phone: z.string().optional().nullable(),
         currentPassword: z.string().optional(),
-        newPassword: z.string().min(6).optional(),
+        newPassword: z.string().min(8).max(72).optional(),
       }).refine(data => {
         if (data.newPassword && !data.currentPassword) {
           return false;
@@ -6268,7 +6365,8 @@ app.post("/api/stock-movements", requireAuth, async (req, res) => {
 
   app.get("/api/debtors/:customerId/sales", requireAuth, async (req, res) => {
     try {
-      const customerId = parseInt(req.params.customerId);
+      const customerId = Number(req.params.customerId);
+      if (!await scopedCustomer(req, res, customerId)) return;
       const rows = await storage.getCustomerOutstandingSales(customerId);
       res.json(rows);
     } catch (error) {
@@ -6328,9 +6426,10 @@ app.post("/api/stock-movements", requireAuth, async (req, res) => {
 
   app.post("/api/manual-debts", requireAuth, async (req: any, res) => {
     try {
+      if (!(await requireActionPermission(req, res, "payments.create"))) return;
       const payload = {
         ...req.body,
-        createdBy: req.session.userId || req.user?.id || null,
+        createdBy: req.session.userId,
         shopId: await resolveWriteShopId(req, await storage.getUser(req.session.userId!)),
       };
 
@@ -6381,7 +6480,8 @@ app.post("/api/stock-movements", requireAuth, async (req, res) => {
   // Settlement History
   app.get("/api/settlement-history", requireAuth, async (req, res) => {
     try {
-      const { userId } = req.query;
+      const viewer = await storage.getUser(req.session.userId!);
+      const userId = isAdminLikeRole(viewer?.role) ? req.query.userId : String(viewer!.id);
       let history;
       
       if (userId) {
@@ -6400,7 +6500,8 @@ app.post("/api/stock-movements", requireAuth, async (req, res) => {
   app.get("/api/settlement-history/:id", requireAuth, async (req, res) => {
     try {
       const settlement = await storage.getSettlementHistoryById(parseInt(req.params.id));
-      if (!settlement) {
+      const viewer = await storage.getUser(req.session.userId!);
+      if (!settlement || (!isAdminLikeRole(viewer?.role) && settlement.userId !== viewer?.id)) {
         return res.status(404).json({ message: "Settlement not found" });
       }
       res.json(settlement);

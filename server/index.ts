@@ -1,6 +1,7 @@
 import "dotenv/config";
 import {pool} from "./db";
 import { productionIssues, uploadsAccessible } from "./services/deployment";
+import "./async-routes";
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
@@ -9,6 +10,8 @@ import { createServer } from "http";
 
 const app = express();
 app.disable("x-powered-by");
+// Errors outside a request (timers, idle connections) are logged, never fatal during a sale.
+process.on("unhandledRejection", reason => console.error("Unhandled rejection", reason instanceof Error ? reason.message : "unknown"));
 app.set("trust proxy", process.env.TRUST_PROXY === "true" ? 1 : false);
 const httpServer = createServer(app);
 
