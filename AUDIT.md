@@ -81,6 +81,7 @@ Severity: **Critical** = money, data or access at risk today. **High** = wrong r
 | U-13 | Low | customer form | A customer that does not exist opened an empty form | Clear message |
 | U-14 | Low | appointments, custom pages | Deleted without confirmation | Confirmation |
 | U-15 | Low | client | 8 unreachable pages, 15 unused components, names of the other business | Removed |
+| U-16 | Low | `index.css:254` | The show-password eye was under its field on sign-in and profile, and the remove-photo button beside the photo | Shared button style no longer moves them |
 
 ## 2. Checked and correct
 

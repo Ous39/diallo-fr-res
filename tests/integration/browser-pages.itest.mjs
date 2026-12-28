@@ -29,6 +29,14 @@ test("U-01 a new device opens in French", async () => {
   const view = await visit(); await view.page.waitForSelector("input[type=password]");
   assert.equal(await view.page.$eval("html", el => el.lang), "fr"); assert.match(await view.page.evaluate(() => document.body.innerText), /Mot de passe/i); await view.close();
 });
+test("U-16 the show-password button sits inside its field", async () => {
+  const view = await visit(); await view.page.waitForSelector("[data-testid=button-toggle-password]");
+  const inside = await view.page.evaluate(() => {
+    const field = document.querySelector("[data-testid=input-password]").getBoundingClientRect(), eye = document.querySelector("[data-testid=button-toggle-password]").getBoundingClientRect();
+    return eye.top >= field.top - 1 && eye.bottom <= field.bottom + 1 && eye.right <= field.right + 1 && eye.left > field.left + field.width / 2;
+  });
+  assert.ok(inside); await view.close();
+});
 test("U-07 staff do not see buttons the server would refuse; they appear with the permission", async () => {
   let view = await visit(clerk);
   assert.doesNotMatch(await view.open("/expenses"), /Ajouter une dépense/); assert.doesNotMatch(await view.open("/debtors"), /\nEncaisser\n/);
