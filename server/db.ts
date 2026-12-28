@@ -6,7 +6,10 @@ if (!process.env.DATABASE_URL) {
 }
 
 const databaseUrl = new URL(process.env.DATABASE_URL);
-if (databaseUrl.pathname !== "/diallo_freres_db") throw new Error("This client edition requires diallo_freres_db; do not connect to another business database.");
+// Automated tests use their own throwaway databases; everything else must be the business database.
+const allowed = databaseUrl.pathname === "/diallo_freres_db" ||
+  (process.env.NODE_ENV !== "production" && /^\/diallo_freres_test_[a-z0-9_]+$/.test(databaseUrl.pathname));
+if (!allowed) throw new Error("This client edition requires diallo_freres_db; do not connect to another business database.");
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,

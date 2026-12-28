@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 
 async function main() {
   const url = new URL(process.env.DATABASE_URL || "");
-  if (url.pathname !== "/diallo_freres_db" || !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) throw new Error("Setup requires a dedicated local database named diallo_freres_db");
+  if (!/^\/diallo_freres_(?:db|test_[a-z0-9_]+)$/.test(url.pathname) || !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) throw new Error("Setup requires a dedicated local database named diallo_freres_db");
   const email = process.env.OWNER_EMAIL?.trim().toLowerCase();
   const password = process.env.OWNER_PASSWORD;
   if (!email || !email.includes("@") || !password || password.length < 12 || password.startsWith("REPLACE_")) throw new Error("Set OWNER_EMAIL and OWNER_PASSWORD (12+ characters) in .env");

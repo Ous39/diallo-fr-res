@@ -16,6 +16,7 @@
     "setup:local": "tsx script/setup-local.ts",
     "check:syntax": "tsc --noCheck true",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "test:integration": "node script/test-integration.mjs",
     "smoke": "node script/verify-local.mjs",
     "audit:financial": "node script/audit-financial.mjs",
     "release:check": "npm test && npm run check && npm run build && npm audit --omit=dev --audit-level=high",
