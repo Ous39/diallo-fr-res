@@ -35,3 +35,20 @@ export function untranslated() {
 }
 
 test("every interface text exists in French and in English", () => assert.deepEqual(untranslated(), []));
+
+test("every name, description and advice of the owner console exists in French", () => {
+  const { consoleFrench } = Function(ts.transpile(fs.readFileSync("client/src/lib/console-text.ts", "utf8").replace(/^import .*$/gm, "").replace(/^export const consoleText.*$/m, "").replace("export const", "const")) + "; return { consoleFrench };")();
+  const missing = [], source = parse("server/backdesk-console.ts");
+  const visit = node => {
+    if (ts.isPropertyAssignment(node)) {
+      const name = node.name.getText(source), value = node.initializer;
+      if (["label", "description", "area", "action"].includes(name) && ts.isStringLiteral(value)) missing.push(value.text);
+      if (name === "actions" && ts.isArrayLiteralExpression(value)) for (const item of value.elements) if (ts.isStringLiteral(item)) missing.push(item.text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  const others = fs.readFileSync("client/src/lib/server-text.ts", "utf8");
+  assert.ok(missing.length > 80);
+  assert.deepEqual([...new Set(missing)].filter(text => !Object.hasOwn(consoleFrench, text) && !others.includes(`"${text}": `)), []);
+});

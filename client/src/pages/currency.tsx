@@ -173,7 +173,7 @@ export default function CurrencyPage() {
               {lastUpdated && (
                 <div className="flex items-center gap-1 text-xs text-muted-foreground">
                   <Clock className="h-3 w-3" />
-                  {format(new Date(lastUpdated), "MMM d, h:mm a")}
+                  {format(new Date(lastUpdated), "PPp")}
                 </div>
               )}
             </div>

@@ -50,6 +50,7 @@ Severity: **Critical** = money, data or access at risk today. **High** = wrong r
 | M-14 | Medium | `routes.ts:1887` | Delete a customer or supplier with history: "server error" | Clear message: deactivate instead |
 | M-16 | Medium | `backdesk-console.ts:562` | The owner's health panel always shows "healthy" because its queries fail silently | Queries corrected |
 | M-20 | High | `pages/debtors.tsx:1394` | Add a manual debt for a customer who owes nothing yet: they are not in the list | All active customers listed |
+| M-21 | Critical | `server/db.ts:15`, `routes.ts:502` | **Found on the live server.** Its clock is one hour ahead of Dakar, so every sale was dated an hour in the future and cancelling or editing a new sale was refused ("correction expired") | Every connection uses Dakar time, whatever clock the server has. The integration tests now run on a database set to another time zone |
 
 ### Reliability and installation
 
@@ -61,6 +62,7 @@ Severity: **Critical** = money, data or access at risk today. **High** = wrong r
 | R-02 | Medium | `routes.ts` | `/api/products/abc` gives a server error; some errors show internal details | 4xx answers, no internal text |
 | R-05 | Medium | `services/pdfGenerator.ts` | Report PDF fails where receipt PDF works, because it does not look for the installed Chrome or Edge | Same search for both |
 | R-06 | Medium | `index.ts` | With 20,000 sales the sales page downloads 9 MB | Compressed: 0.4 MB |
+| R-07 | Medium | `receiptRenderer.ts:77` | **Found on the live server.** Each receipt or report started a new Chromium: 20 s for the first receipt | One is kept ready, restarted after a crash and closed after 30 idle minutes. In the test environment: 1.2 s for the first, about 0.2 s after |
 
 ### Screens and language
 
@@ -82,6 +84,8 @@ Severity: **Critical** = money, data or access at risk today. **High** = wrong r
 | U-14 | Low | appointments, custom pages | Deleted without confirmation | Confirmation |
 | U-15 | Low | client | 8 unreachable pages, 15 unused components, names of the other business | Removed |
 | U-16 | Low | `index.css:254` | The show-password eye was under its field on sign-in and profile, and the remove-photo button beside the photo | Shared button style no longer moves them |
+| U-17 | Low | stock pages, notifications, owner console, shop | Units and stock reasons in English ("80 piece", "Sale FIFO allocation"), dates as "déc. 28, 2026", amounts as "D1000.00", technical name for counter customers, "1 articles", chart axes with quarter sales | Plain French and English everywhere on these pages |
+| U-18 | Low | `modules.css:90`, `backdesk-console.tsx:870` | On phones the title "Mouvements de stock" was cut in the middle of a word; the owner's cash figure ran out of its box | Fixed |
 
 ## 2. Checked and correct
 
@@ -92,7 +96,7 @@ Already right in the original code, now protected by a test: totals, rounding, c
 - **Report end of day.** Reports stop one millisecond before midnight. A sale in that instant would be missed. Not observed.
 - **Several server processes.** Sign-in limits are kept in memory. Correct for one process, which is how it is deployed.
 - **Very long lists.** Sales, payments and stock are sent complete and filtered in the browser. Measured comfortable at 20,000 sales; paging on the server will be needed at several times that.
-- **PDF under load.** Each PDF starts Chromium. Fine for a shop; many at once would use much memory.
+- **PDF under load.** Documents share one Chromium. Fine for a shop; many at once would still use much memory.
 
 ## 4. Waiting for your decision
 

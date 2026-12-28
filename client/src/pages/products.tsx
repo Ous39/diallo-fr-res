@@ -1,3 +1,4 @@
+import { amount } from "@/lib/units";
 import { RecordsPager } from "@/components/records-pager";
 import { useResultsStart } from "@/hooks/use-results-start";
 import { language, t } from "@/lib/language";
@@ -178,7 +179,7 @@ export default function ProductsPage() {
                       <Badge variant="secondary" className="gap-1.5 font-medium">
                         <span className={`h-2 w-2 rounded-full ${dots[status]}`} />{labels[status]}
                       </Badge>
-                      <span className="break-all text-sm font-medium tabular-nums">{item.currentStock} {item.unit}</span>
+                      <span className="break-all text-sm font-medium tabular-nums">{amount(item.currentStock, item.unit)}</span>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
                       <div>

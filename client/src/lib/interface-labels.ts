@@ -615,6 +615,7 @@ export const extraFrench: Record<string, string> = {
   "Add your first supplier": "Ajoutez votre premier fournisseur",
   "Track all system activity": "Consultez l’activité du système",
   "Date range": "Période",
+  "Any": "Toutes",
   "entries": "entrées",
   "Search activity... (Ctrl+K)": "Rechercher une activité… (Ctrl+K)",
   "Pick a date range": "Choisir une période",

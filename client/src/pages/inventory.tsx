@@ -1,3 +1,4 @@
+import { amount, quantity as amountOf, unitName } from "@/lib/units";
 import { useActionAccess } from "@/lib/action-permissions";
 import { RecordsPager } from "@/components/records-pager";
 import { useResultsStart } from "@/hooks/use-results-start";
@@ -356,11 +357,11 @@ export default function InventoryPage() {
       render: (batch: BatchWithProduct) => (
         <div>
           <div>
-            {batch.remainingQuantity} / {batch.quantity} {batch.unit}
+            {amountOf(batch.remainingQuantity)} / {amount(batch.quantity, batch.unit)}
           </div>
-          <div className="text-xs text-muted-foreground">
-            {formatStockWithConversions(parseFloat(batch.remainingQuantity || "0"), batch)}
-          </div>
+          {(batch.subUnitName || batch.weightPerUnit) && <div className="text-xs text-muted-foreground">
+            {formatStockWithConversions(parseFloat(batch.remainingQuantity || "0"), batch, unitName)}
+          </div>}
         </div>
       ),
     },
@@ -381,7 +382,7 @@ export default function InventoryPage() {
 
         return (
           <div className="flex items-center gap-2">
-            <span>{format(new Date(batch.expiryDate), "MMM d, yyyy")}</span>
+            <span>{format(new Date(batch.expiryDate), "PP")}</span>
             {expiry && (
               <Badge
                 variant="outline"
@@ -404,7 +405,7 @@ export default function InventoryPage() {
       key: "receivedDate",
       header: t("Réception"),
       render: (batch: BatchWithProduct) =>
-        format(new Date(batch.receivedDate), "MMM d, yyyy"),
+        format(new Date(batch.receivedDate), "PP"),
     },
   ];
 
@@ -594,7 +595,7 @@ export default function InventoryPage() {
                                       value={product.id.toString()}
                                     >
                                       {product.name} ({product.sku}) -{" "}
-                                      {product.currentStock} {product.unit}
+                                      {amount(product.currentStock, product.unit)}
                                     </SelectItem>
                                   ))}
                                 </SelectContent>
@@ -602,7 +603,7 @@ export default function InventoryPage() {
                               {selectedProduct && (
                                 <div className="space-y-1 text-sm text-muted-foreground">
                                   <FormDescription>{t("Stock actuel :")}{selectedProduct.currentStock}{" "}
-                                    {selectedProduct.unit}
+                                    {unitName(selectedProduct.unit)}
                                   </FormDescription>
                                   {selectedProductSummary.map((item) => (
                                     <div key={item}>{item}</div>
@@ -722,7 +723,7 @@ export default function InventoryPage() {
                                     />
                                     {selectedProduct && (
                                       <div className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
-                                        {selectedProduct.unit}
+                                        {unitName(selectedProduct.unit)}
                                       </div>
                                     )}
                                   </div>
@@ -913,7 +914,7 @@ export default function InventoryPage() {
                                 <div className="flex justify-between gap-4">
                                   <span className="text-muted-foreground">{t("Équivalent")}</span>
                                   <span className="font-medium text-right">
-                                    {formatStockWithConversions(parseFloat(form.watch("quantity") || "0"), selectedProduct)}
+                                    {formatStockWithConversions(parseFloat(form.watch("quantity") || "0"), selectedProduct, unitName)}
                                   </span>
                                 </div>
                               )}

@@ -254,11 +254,11 @@ export default function ActivityLogPage() {
                 <Calendar className="h-4 w-4" />
                 {dateFrom || dateTo ? (
                   <span>
-                    {dateFrom ? format(dateFrom, "MMM d") : "Any"} –{" "}
-                    {dateTo ? format(dateTo, "MMM d") : "Any"}
+                    {dateFrom ? format(dateFrom, "PP") : t("Any")} –{" "}
+                    {dateTo ? format(dateTo, "PP") : t("Any")}
                   </span>
                 ) : (
-                  "Date range"
+                  t("Date range")
                 )}
               </Button>
             </PopoverTrigger>

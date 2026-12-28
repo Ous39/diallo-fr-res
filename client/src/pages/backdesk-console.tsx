@@ -1,7 +1,10 @@
+import { quantity } from "@/lib/units";
 import { useResultsStart } from "@/hooks/use-results-start";
 import { preferences } from "@/lib/preferences";
 import { requestText } from "@/lib/confirm-action";
-import { t } from "@/lib/language";
+import { language, t } from "@/lib/language";
+import { consoleText } from "@/lib/console-text";
+import { formatGMD } from "@/components/currency-display";
 import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { useLocation } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -242,7 +245,7 @@ function getRelativeTime(date: Date): string {
   if (diffMins < 60) return `${diffMins} minute${diffMins === 1 ? "" : "s"} ago`;
   if (diffHours < 24) return `${diffHours} hour${diffHours === 1 ? "" : "s"} ago`;
   if (diffDays < 7) return `${diffDays} day${diffDays === 1 ? "" : "s"} ago`;
-  return date.toLocaleDateString();
+  return date.toLocaleDateString(language === "fr" ? "fr-SN" : "en-GB");
 }
 
 function convertToCSV(data: Record<string, any>[], filename: string) {
@@ -523,7 +526,7 @@ export default function BackDeskConsolePage() {
     const term = tableSearch.trim().toLowerCase();
     if (!term) return databaseTables;
     return databaseTables.filter((table) =>
-      [table.label, table.tableName, table.module ?? ""].some((value) =>
+      [consoleText(table.label), table.label, table.tableName, table.module ?? ""].some((value) =>
         value.toLowerCase().includes(term)
       )
     );
@@ -856,7 +859,7 @@ export default function BackDeskConsolePage() {
           }}
         />
         <div className="text-xs text-muted-foreground">
-          {t("Last refresh:")} {lastRefresh.toLocaleTimeString()}
+          {t("Last refresh:")} {lastRefresh.toLocaleTimeString(language === "fr" ? "fr-SN" : "en-GB")}
         </div>
         <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
           <Card className="overflow-hidden border-primary/20">
@@ -864,7 +867,7 @@ export default function BackDeskConsolePage() {
               <CardTitle className="flex items-center gap-2"><Activity className="h-5 w-5" /> {t("Live Business Control Center")}</CardTitle>
               <CardDescription>{t("High-level operational signals for Back Desk before making corrections.")}</CardDescription>
             </CardHeader>
-            <CardContent className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <CardContent className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
               <div className="rounded-lg border bg-background p-3">
                 <div className="flex items-center gap-2 text-xs text-muted-foreground"><Building2 className="h-3.5 w-3.5" />{t("Branches")}</div>
                 <div className="mt-1 text-2xl font-bold">{overview?.totals.activeBranches ?? "—"}</div>
@@ -882,8 +885,8 @@ export default function BackDeskConsolePage() {
               </div>
               <div className="rounded-lg border bg-background p-3">
                 <div className="flex items-center gap-2 text-xs text-muted-foreground"><WalletCards className="h-3.5 w-3.5" /> {t("Today cash flow")}</div>
-                <div className="mt-1 text-lg font-bold">D{Number(overview?.totals.todayPayments ?? 0).toFixed(2)}</div>
-                <p className="text-xs text-muted-foreground">{t("Sales D")}{Number(overview?.totals.todaySales ?? 0).toFixed(2)}</p>
+                <div className="mt-1 text-lg font-bold">{formatGMD(overview?.totals.todayPayments ?? 0)}</div>
+                <p className="text-xs text-muted-foreground">{t("Sales")} {formatGMD(overview?.totals.todaySales ?? 0)}</p>
               </div>
               <div className="rounded-lg border bg-background p-3 sm:col-span-2 xl:col-span-4">
                 <div className="mb-2 flex items-center justify-between gap-3">
@@ -893,7 +896,7 @@ export default function BackDeskConsolePage() {
                 <div className="flex flex-wrap gap-2">
                   {(overview?.riskFlags ?? []).map((flag) => (
                     <Badge key={flag.key} variant={flag.severity === "critical" ? "destructive" : "outline"}>
-                      {flag.label}: {flag.count}
+                      {consoleText(flag.label)}: {flag.count}
                     </Badge>
                   ))}
                   {overview && overview.riskFlags.length === 0 && <span className="text-sm text-muted-foreground">{t("No major risk flags found.")}</span>}
@@ -925,10 +928,10 @@ export default function BackDeskConsolePage() {
                   {(diagnostics?.checks ?? []).map((check) => (
                     <div key={check.key} className="rounded-md border p-2">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-medium">{check.label}</span>
-                        <Badge variant={check.status === "critical" ? "destructive" : check.status === "warning" ? "outline" : "secondary"}>{check.status}</Badge>
+                        <span className="text-sm font-medium">{consoleText(check.label)}</span>
+                        <Badge variant={check.status === "critical" ? "destructive" : check.status === "warning" ? "outline" : "secondary"}>{consoleText(check.status)}</Badge>
                       </div>
-                      <p className="mt-1 text-xs text-muted-foreground">{check.message}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{consoleText(check.message)}</p>
                     </div>
                   ))}
                   {!diagnostics && <Skeleton className="h-20 w-full" />}
@@ -1009,11 +1012,11 @@ export default function BackDeskConsolePage() {
                       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-medium">{issue.label}</span>
-                            <Badge variant="outline">{issue.area}</Badge>
+                            <span className="font-medium">{consoleText(issue.label)}</span>
+                            <Badge variant="outline">{consoleText(issue.area)}</Badge>
                             <Badge variant={issue.severity === "critical" ? "destructive" : "secondary"}>{issue.severity}</Badge>
                           </div>
-                          <p className="mt-1 text-xs text-muted-foreground">{issue.action}</p>
+                          <p className="mt-1 text-xs text-muted-foreground">{consoleText(issue.action)}</p>
                         </div>
                         <div className="text-2xl font-bold">{issue.count}</div>
                       </div>
@@ -1044,7 +1047,7 @@ export default function BackDeskConsolePage() {
                       <div className="font-medium">{sale.invoice_number}</div>
                       <div className="text-xs text-muted-foreground">{t("Sale ID #")}{sale.id}</div>
                     </div>
-                    <Badge variant="outline">D{Number(sale.balance || 0).toFixed(2)}</Badge>
+                    <Badge variant="outline">{formatGMD(sale.balance || 0)}</Badge>
                   </div>
                 ))}
                 {!(advancedInsights?.highValueUnpaidSales ?? []).length && <p className="text-sm text-muted-foreground">{t("No unpaid sales found.")}</p>}
@@ -1065,7 +1068,7 @@ export default function BackDeskConsolePage() {
                       <div className="font-medium">{product.name}</div>
                       <div className="text-xs text-muted-foreground">{t("Threshold")} {product.low_stock_threshold}</div>
                     </div>
-                    <Badge variant={Number(product.stock_quantity || 0) <= 0 ? "destructive" : "secondary"}>{product.stock_quantity}</Badge>
+                    <Badge variant={Number(product.stock_quantity || 0) <= 0 ? "destructive" : "secondary"}>{quantity(product.stock_quantity)}</Badge>
                   </div>
                 ))}
                 {!(advancedInsights?.stockWatchlist ?? []).length && <p className="text-sm text-muted-foreground">{t("No low-stock products found.")}</p>}
@@ -1161,8 +1164,8 @@ export default function BackDeskConsolePage() {
                   >
                     <div className="flex items-start justify-between">
                       <div className="flex-1">
-                        <div className="font-medium text-lg">{module.label}</div>
-                        <div className="text-sm text-muted-foreground mt-1">{module.description}</div>
+                        <div className="font-medium text-lg">{consoleText(module.label)}</div>
+                        <div className="text-sm text-muted-foreground mt-1">{consoleText(module.description)}</div>
                       </div>
                       <Badge variant="secondary" className="ml-2">
                         {actionCount} {t("action")}{actionCount !== 1 ? "s" : ""}
@@ -1172,7 +1175,7 @@ export default function BackDeskConsolePage() {
                     <div className="flex flex-wrap gap-2">
                       {module.actions.map((action) => (
                         <Badge key={action} variant="outline" className="bg-primary/5">
-                          {action}
+                          {consoleText(action)}
                         </Badge>
                       ))}
                     </div>
@@ -1198,7 +1201,7 @@ export default function BackDeskConsolePage() {
                           <div className="space-y-1">
                             {editableTables.filter(t => t.module === module.key).map((t) => (
                               <div key={t.tableName} className="text-xs flex justify-between items-center">
-                                <span className="font-mono">{t.label}</span>
+                                <span className="font-mono">{consoleText(t.label)}</span>
                                 <Badge variant="outline" className="text-[10px]">{t.tableName}</Badge>
                               </div>
                             ))}
@@ -1207,7 +1210,7 @@ export default function BackDeskConsolePage() {
                           <div className="flex flex-wrap gap-1">
                             {tablesForModule.map((t) => (
                               <Badge key={t.tableName} variant="secondary" className="text-[10px]">
-                                {t.label}
+                                {consoleText(t.label)}
                               </Badge>
                             ))}
                             {totalTables > 3 && (
@@ -1257,7 +1260,7 @@ export default function BackDeskConsolePage() {
                   {filteredDatabaseTables.map((table) => (
                     <div key={table.tableName} className="rounded-lg border p-3 flex items-center justify-between gap-3">
                       <div>
-                        <div className="font-medium">{table.label}</div>
+                        <div className="font-medium">{consoleText(table.label)}</div>
                         <div className="text-xs text-muted-foreground">{table.tableName} · {table.columnCount} {t("columns")}</div>
                       </div>
                       <div className="flex flex-wrap gap-2 justify-end">
@@ -1289,7 +1292,7 @@ export default function BackDeskConsolePage() {
                     <SelectContent>
                       {editableTables.map((table) => (
                         <SelectItem key={table.tableName} value={table.tableName}>
-                          {table.label}
+                          {consoleText(table.label)}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -1536,7 +1539,7 @@ export default function BackDeskConsolePage() {
               <CardContent className="grid gap-2 sm:grid-cols-3">
                 <div className="rounded-md border p-3">
                   <div className="text-xs text-muted-foreground">{t("Table")}</div>
-                  <div className="truncate font-medium">{selectedTableStats.label}</div>
+                  <div className="truncate font-medium">{consoleText(selectedTableStats.label)}</div>
                 </div>
                 <div className="rounded-md border p-3">
                   <div className="text-xs text-muted-foreground">{t("Rows")}</div>
@@ -1784,7 +1787,7 @@ export default function BackDeskConsolePage() {
                                 </span>
                               </TooltipTrigger>
                               <TooltipContent>
-                                {new Date(entry.created_at).toLocaleString()}
+                                {new Date(entry.created_at).toLocaleString(language === "fr" ? "fr-SN" : "en-GB")}
                               </TooltipContent>
                             </Tooltip>
                           </TableCell>

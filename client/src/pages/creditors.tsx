@@ -125,7 +125,7 @@ function formatPaymentDate(value: string | Date | null | undefined) {
     return String(value);
   }
 
-  return format(date, "MMM d, yyyy");
+  return format(date, "PP");
 }
 
 const paymentSchema = z.object({

@@ -13,11 +13,7 @@ export const categories = both({
   sanitary: ["Sanitaire", "Sanitary ware"], tools: ["Outillage", "Tools"], cement: ["Ciment", "Cement"], steel: ["Fer", "Steel"],
   construction: ["Construction", "Construction"], paint: ["Peinture", "Paint"], adhesives: ["Colles", "Adhesives"], other: ["Divers", "Other"],
 });
-const units = both({
-  piece: ["pièce", "piece"], unit: ["unité", "unit"], meter: ["mètre", "metre"], metre: ["mètre", "metre"], roll: ["rouleau", "roll"], box: ["boîte", "box"],
-  carton: ["carton", "carton"], set: ["ensemble", "set"], bag: ["sac", "bag"], ton: ["tonne", "tonne"],
-});
-export const unitName = (unit: string) => units[unit] ?? (unit || units.unit);
+export { unitName } from "@/lib/units";
 export const payModes = both({ full: ["Payé intégralement", "Paid in full"], partial: ["Acompte", "Deposit"], credit: ["À crédit", "On credit"] });
 export const payMethods = both({
   cash: ["Espèces", "Cash"], mobile_money: ["Mobile money (Wave / Orange Money)", "Mobile money (Wave / Orange Money)"],

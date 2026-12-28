@@ -200,7 +200,7 @@ const TrendIndicator = ({ value, label }: { value: number; label?: string }) => 
       }`}
     >
       <Icon className="h-4 w-4" />
-      <span>{Math.abs(value).toFixed(1)}%</span>
+      <span>{Math.abs(value).toLocaleString(language === "fr" ? "fr-SN" : "en-GB", { maximumFractionDigits: 1 })} %</span>
       {label && <span className="text-muted-foreground ml-1">{label}</span>}
     </div>
   );
@@ -742,7 +742,7 @@ function ReportContent() {
                           <BarChart data={chartData.salesTrend}>
                             <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                             <XAxis dataKey="date" tickFormatter={formatDateLabel} className="text-xs" />
-                            <YAxis className="text-xs" />
+                            <YAxis allowDecimals={false} className="text-xs" />
                             <ReTooltip
                               formatter={(value: number) => [value, t("Ventes")]}
                               labelFormatter={formatDateLabel}
@@ -823,7 +823,7 @@ function ReportContent() {
                           <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                           <XAxis dataKey="date" tickFormatter={formatDateLabel} className="text-xs" />
                           <YAxis yAxisId="left" className="text-xs" />
-                          <YAxis yAxisId="right" orientation="right" className="text-xs" />
+                          <YAxis yAxisId="right" orientation="right" allowDecimals={false} className="text-xs" />
                           <ReTooltip
                             formatter={(value: number, name: string) => [
                               name === t("Revenue") ? formatGMD(safeNumber(value).toFixed(2)) : safeNumber(value),
@@ -977,7 +977,7 @@ function ReportContent() {
                               ([date, count]) => ({date, count}))}>
                               <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                               <XAxis dataKey="date" tickFormatter={formatDateLabel} className="text-xs" />
-                              <YAxis className="text-xs" />
+                              <YAxis allowDecimals={false} className="text-xs" />
                               <ReTooltip labelFormatter={formatDateLabel} />
                               <Legend />
                               <Line type="monotone" dataKey="count" stroke={CHART_COLORS[0]} name={t("Orders")} />

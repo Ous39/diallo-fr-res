@@ -1,3 +1,5 @@
+import { serverText } from "@/lib/server-text";
+import { amount, quantity as amountOf, unitName } from "@/lib/units";
 import { RecordsPager } from "@/components/records-pager";
 import { useResultsStart } from "@/hooks/use-results-start";
 import { t } from "@/lib/language";
@@ -611,7 +613,7 @@ export default function WarehousePage() {
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs text-muted-foreground">{t("Quantité reçue")}</p>
-                  <p className="font-semibold text-sm md:text-base">{summaryStats.totalQtyIn.toLocaleString()}</p>
+                  <p className="font-semibold text-sm md:text-base">{amountOf(summaryStats.totalQtyIn)}</p>
                 </div>
               </div>
             </CardContent>
@@ -703,7 +705,7 @@ export default function WarehousePage() {
                       return (
                         <TableRow key={movement.id} data-testid={`row-movement-${movement.id}`}>
                           <TableCell className="whitespace-nowrap">
-                            {format(new Date(movement.createdAt), "MMM d, yyyy HH:mm")}
+                            {format(new Date(movement.createdAt), "PPp")}
                           </TableCell>
 
                           <TableCell>
@@ -717,7 +719,7 @@ export default function WarehousePage() {
                             <div>
                               <p className="font-medium">{movement.productName || `Product #${movement.productId}`}</p>
                               {movement.productUnit && (
-                                <p className="text-xs text-muted-foreground">{movement.productUnit}</p>
+                                <p className="text-xs text-muted-foreground">{unitName(movement.productUnit)}</p>
                               )}
                             </div>
                           </TableCell>
@@ -726,20 +728,20 @@ export default function WarehousePage() {
 
                           <TableCell className={`text-right font-mono ${isIncoming ? "text-green-600" : "text-red-600"}`}>
                             {isIncoming ? "+" : "-"}
-                            {qty.toLocaleString()}
+                            {amountOf(qty)}
                           </TableCell>
 
                           <TableCell className="text-right">{formatGMD(parseNumber(movement.unitCost))}</TableCell>
 
                           <TableCell className="text-right font-semibold">{formatGMD(parseNumber(movement.totalValue))}</TableCell>
 
-                          <TableCell className="max-w-[220px] truncate">{movement.reason || movement.notes || "-"}</TableCell>
+                          <TableCell className="max-w-[220px] truncate">{serverText(movement.reason || movement.notes || "-")}</TableCell>
 
                           <TableCell>
                             <div>
                               <p>{movement.referenceNumber || "-"}</p>
                               {movement.referenceType && (
-                                <p className="text-xs text-muted-foreground capitalize">{movement.referenceType}</p>
+                                <p className="text-xs text-muted-foreground capitalize">{serverText(movement.referenceType)}</p>
                               )}
                             </div>
                           </TableCell>
@@ -768,7 +770,7 @@ export default function WarehousePage() {
                             {getMovementBadge(movement.movementType)}
                           </div>
                           <span className="text-xs text-muted-foreground whitespace-nowrap">
-                            {format(new Date(movement.createdAt), "MMM d, yyyy")}
+                            {format(new Date(movement.createdAt), "PP")}
                           </span>
                         </div>
 
@@ -782,7 +784,7 @@ export default function WarehousePage() {
                             <span className="text-muted-foreground">{t("Qté")} </span>
                             <span className={`font-mono ${isIncoming ? "text-green-600" : "text-red-600"}`}>
                               {isIncoming ? "+" : "-"}
-                              {parseNumber(movement.quantity).toLocaleString()}
+                              {amountOf(parseNumber(movement.quantity))}
                             </span>
                           </div>
                           <div>
@@ -797,11 +799,11 @@ export default function WarehousePage() {
                         </div>
 
                         {(movement.reason || movement.notes) && (
-                          <p className="text-sm text-muted-foreground mt-2">{movement.reason || movement.notes}</p>
+                          <p className="text-sm text-muted-foreground mt-2">{serverText(movement.reason || movement.notes || "")}</p>
                         )}
 
                         <div className="mt-2 text-xs text-muted-foreground space-y-1">
-                          <div>{movement.referenceNumber || "-"}{movement.referenceType ? ` • ${movement.referenceType}` : ""}</div>
+                          <div>{movement.referenceNumber || "-"}{movement.referenceType ? ` • ${serverText(movement.referenceType)}` : ""}</div>
                           <div>{t("Recorded By")} · {movement.createdByName || "-"}</div>
                         </div>
                       </CardContent>
@@ -880,7 +882,7 @@ export default function WarehousePage() {
                         </SelectContent>
                       </Select>
                       {selectedProduct && (
-                        <p className="text-xs text-muted-foreground">{t("Stock actuel :")}{currentProductStock.toLocaleString()} {selectedProduct.unit} {t("• Active batches:")} {availableBatches.length} {t("• Total batches:")} {productBatches.length}
+                        <p className="text-xs text-muted-foreground">{t("Stock actuel :")} {amount(currentProductStock, selectedProduct.unit)} {t("• Active batches:")} {availableBatches.length} {t("• Total batches:")} {productBatches.length}
                         </p>
                       )}
                       <FormMessage />
@@ -894,16 +896,16 @@ export default function WarehousePage() {
                   <CardContent className="p-4 grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
                     <div>
                       <p className="text-muted-foreground">{t("Stock actuel")}</p>
-                      <p className="font-semibold">{currentProductStock.toLocaleString()} {selectedProduct.unit}</p>
+                      <p className="font-semibold">{amount(currentProductStock, selectedProduct.unit)}</p>
                     </div>
                     <div>
                       <p className="text-muted-foreground">{t("Quantité disponible dans le lot")}</p>
-                      <p className="font-semibold">{totalAvailableInBatches.toLocaleString()} {selectedProduct.unit}</p>
+                      <p className="font-semibold">{amount(totalAvailableInBatches, selectedProduct.unit)}</p>
                     </div>
                     <div>
                       <p className="text-muted-foreground">{t("Stock après mouvement")}</p>
                       <p className={`font-semibold ${projectedStock < 0 ? "text-red-600" : "text-foreground"}`}>
-                        {projectedStock.toLocaleString()} {selectedProduct.unit}
+                        {amount(projectedStock, selectedProduct.unit)}
                       </p>
                     </div>
                   </CardContent>
@@ -930,7 +932,7 @@ export default function WarehousePage() {
                             const remaining = parseNumber(batch.remainingQuantity);
                             return (
                               <SelectItem key={batch.id} value={batch.id.toString()}>
-                                #{batch.id} {batch.batchNumber ? `• ${batch.batchNumber}` : ""} • {remaining.toLocaleString()} {t("left")}
+                                #{batch.id} {batch.batchNumber ? `• ${batch.batchNumber}` : ""} • {amountOf(remaining)} {t("left")}
                                 {remaining <= 0 && !batchRequiredForOutgoing ? " • depleted" : ""}
                               </SelectItem>
                             );
@@ -939,7 +941,7 @@ export default function WarehousePage() {
                       </Select>
                       {selectedBatch && (
                         <p className="text-xs text-muted-foreground">
-                          {t("Batch remaining:")} {batchRemaining.toLocaleString()} {selectedProduct?.unit} {t("• Cost:")} {formatGMD(parseNumber(selectedBatch.costPrice))}
+                          {t("Batch remaining:")} {amount(batchRemaining, selectedProduct?.unit)} {t("• Cost:")} {formatGMD(parseNumber(selectedBatch.costPrice))}
                         </p>
                       )}
                       {!selectedBatch && batchRequiredForOutgoing && selectedProduct && (
@@ -994,7 +996,7 @@ export default function WarehousePage() {
                     <div className="flex items-center justify-between gap-3 mt-2">
                       <span className="text-muted-foreground">{t("Batch balance after movement")}</span>
                       <span className={batchRequiredForOutgoing && batchRemaining - quantityValue < 0 ? "text-red-600 font-semibold" : "font-semibold"}>
-                        {(batchRequiredForOutgoing ? batchRemaining - quantityValue : batchRemaining + quantityValue).toLocaleString()} {selectedProduct?.unit}
+                        {amount((batchRequiredForOutgoing ? batchRemaining - quantityValue : batchRemaining + quantityValue), selectedProduct?.unit)}
                       </span>
                     </div>
                   )}
@@ -1017,9 +1019,9 @@ export default function WarehousePage() {
                           type="button"
                           variant="outline"
                           size="sm"
-                          onClick={() => field.onChange(reason)}
+                          onClick={() => field.onChange(serverText(reason))}
                         >
-                          {reason}
+                          {serverText(reason)}
                         </Button>
                       ))}
                     </div>

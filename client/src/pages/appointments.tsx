@@ -465,7 +465,7 @@ export default function AppointmentsPage() {
                       <TableCell>{appointment.customerName || "-"}</TableCell>
                       <TableCell>
                         <div className="flex flex-col">
-                          <span>{format(new Date(appointment.startTime), "MMM d, yyyy")}</span>
+                          <span>{format(new Date(appointment.startTime), "PP")}</span>
                           <span className="text-sm text-muted-foreground">
                             {format(new Date(appointment.startTime), "h:mm a")} -{" "}
                             {format(new Date(appointment.endTime), "h:mm a")}

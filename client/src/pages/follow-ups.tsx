@@ -128,7 +128,7 @@ function formatDateSafe(value: string | Date | null | undefined) {
   const date =
     value instanceof Date ? value : new Date(String(value).replace(" ", "T"));
   if (Number.isNaN(date.getTime())) return String(value);
-  return format(date, "MMM d, yyyy");
+  return format(date, "PP");
 }
 
 export default function FollowUpsPage() {

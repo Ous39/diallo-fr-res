@@ -75,7 +75,6 @@ export const frenchLabels: Record<string, string> = {
   "Staff users": "Utilisateurs",
   "Low stock:": "Stock faible :",
   "Today cash flow": "Flux de caisse du jour",
-  "Sales D": "Ventes J",
   "Risk flags": "Alertes",
   "No major risk flags found.": "Aucune alerte importante.",
   "System Diagnostics": "Diagnostic du système",

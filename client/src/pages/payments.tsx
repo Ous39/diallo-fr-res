@@ -174,7 +174,7 @@ export default function PaymentsPage(){
         <div className="p-6" role="alert">{tr("Données indisponibles","Data unavailable")} <Button onClick={refresh}>{tr("Réessayer","Retry")}</Button></div>:
         !rows.length?<p className="p-10 text-center text-muted-foreground">{tr("Aucun résultat","No matching records")}</p>:<>
           <div className="payment-sum flex flex-wrap justify-between gap-2 px-4 py-3 bg-muted/60 text-sm">
-            <span>{rows.length} {due?tr("factures","invoices"):tr("paiements","payments")}</span>
+            <span>{rows.length} {due?rows.length===1?tr("facture","invoice"):tr("factures","invoices"):rows.length===1?tr("paiement","payment"):tr("paiements","payments")}</span>
             <strong>{due?tr("Solde","Balance"):tr("Encaissé","Collected")} · {sum(rows.map(r=>"amount" in r?r.amount:r.balance))}</strong>
           </div>
           <div className="tx-records divide-y" key={due?"outstanding":"payments"} ref={f.records} tabIndex={0} role="region"

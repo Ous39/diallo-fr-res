@@ -1,3 +1,4 @@
+import { amount } from "@/lib/units";
 // The server stores activity and notifications in English and answers some requests in English.
 // Everything here turns those texts into French when they are shown; unknown text passes through unchanged.
 const exact: Record<string, string> = {
@@ -81,8 +82,25 @@ const exact: Record<string, string> = {
   "supplier": "fournisseur", "customer": "client", "sale": "vente", "payment": "paiement", "order": "commande", "settlement": "clôture", "cash_settlement": "clôture de caisse",
   "currency_rate": "taux de change", "settings": "réglages", "expense": "dépense", "product_image": "photo", "follow_up": "suivi", "notifications": "notifications",
   "Single-device session activated": "Session ouverte sur cet appareil",
+  // Stock movements
+  "Sale FIFO allocation": "Vente", "Revised sale FIFO allocation": "Vente modifiée", "Sale revision": "Vente modifiée", "Unpaid sale cancelled": "Vente annulée",
+  "purchase": "achat", "sale_return": "retour de vente", "sale_reversed": "vente annulée", "manual": "manuel", "Stock received": "Stock reçu", "Purchase": "Achat", "Sale": "Vente",
+  "New stock received": "Nouveau stock reçu", "Supplier delivery": "Livraison fournisseur", "Opening balance": "Stock de départ", "Warehouse issue": "Sortie d’entrepôt", "Internal usage": "Usage interne",
+  "Manual stock release": "Sortie manuelle", "Physical count correction": "Correction après comptage", "System reconciliation": "Rapprochement du stock", "Stock recount": "Nouveau comptage",
+  "Store transfer": "Transfert de boutique", "Branch movement": "Mouvement entre boutiques", "Warehouse relocation": "Changement d’entrepôt", "Customer return": "Retour client",
+  "Supplier return received": "Retour fournisseur reçu", "Returned good stock": "Retour en bon état", "Broken item": "Article cassé", "Expired stock": "Stock périmé", "Spoilage/loss": "Perte",
+  // Owner console: state of the system
+  "Database connection": "Connexion à la base de données", "PostgreSQL is responding.": "PostgreSQL répond.", "Database query failed.": "La base de données ne répond pas.",
+  "Back Desk table map": "Tables de la console", "All configured Back Desk tables exist.": "Toutes les tables prévues existent.",
+  "Session security": "Sécurité des sessions", "SESSION_SECRET is configured.": "SESSION_SECRET est défini.", "SESSION_SECRET should be set to at least 32 characters before production.": "Définissez SESSION_SECRET avec au moins 32 caractères avant la mise en service.",
+  "Receipt share security": "Sécurité du partage des reçus", "Secure receipt share token secret is available.": "Le secret de partage des reçus est défini.", "Set RECEIPT_SHARE_SECRET for production receipt sharing.": "Définissez RECEIPT_SHARE_SECRET pour partager des reçus.",
+  "Public app URL": "Adresse publique", "Set PUBLIC_APP_URL to your live domain before sharing receipts externally.": "Définissez PUBLIC_APP_URL avec votre domaine avant de partager des reçus.",
+  "Upload handling": "Photos des produits", "Product image storage is accessible.": "Le dossier des photos est accessible.", "Check PRODUCT_UPLOAD_DIR and its read/write permissions.": "Vérifiez PRODUCT_UPLOAD_DIR et ses droits de lecture et d’écriture.",
+  "healthy": "bon", "warning": "à surveiller", "critical": "critique",
   "transport": "transport", "utilities": "factures", "fuel": "carburant", "salary": "salaire", "maintenance": "entretien", "supplies": "fournitures", "food": "repas", "miscellaneous": "divers",
 };
+
+const readable = (text: string, french: boolean) => text.replace(/^(\d+(?:\.\d+)?) (\S+)$/, (_all, value, unit) => amount(value, unit, french));
 
 const patterns: [RegExp, (...parts: string[]) => string][] = [
   [/^Insufficient stock for (.+)\. Available: (\S+) (.*), Requested: (\S+) (.*)$/s, (name, left, unit, asked) => `Stock insuffisant pour ${name}. Disponible : ${left} ${unit}, demandé : ${asked} ${unit}`],
@@ -98,7 +116,9 @@ const patterns: [RegExp, (...parts: string[]) => string][] = [
   [/^Date range cannot exceed (\d+) days$/, n => `La période ne peut pas dépasser ${n} jours`],
   [/^Failed to /, () => "L’opération n’a pas abouti. Réessayez."],
   [/^New product added: (.+)$/s, name => `Produit ajouté : ${name}`],
-  [/^New stock batch added for (.+): (.+)$/s, (name, quantity) => `Stock ajouté pour ${name} : ${quantity}`],
+  [/^New stock batch added for (.+): (.+)$/s, (name, added) => `Stock ajouté pour ${name} : ${readable(added, true)}`],
+  [/^Public origin (.+)$/, url => `Adresse publique : ${url}`],
+  [/^(\d+) configured table\(s\) are missing: (.+)$/s, (n, names) => `${n} table(s) manquante(s) : ${names}`],
   [/^New customer added: (.+)$/s, name => `Client ajouté : ${name}`],
   [/^(Invoice|Receipt|Sales receipt|Delivery note|Sale) (\S+) created for (.+)$/s, (_kind, number, name) => `Vente ${number} enregistrée pour ${name}`],
   [/^(.*?)(\S+) was updated successfully$/s, (_kind, number) => `La vente ${number} a été modifiée`],
@@ -107,7 +127,7 @@ const patterns: [RegExp, (...parts: string[]) => string][] = [
   [/^Order (\S+) was updated$/, number => `La commande ${number} a été modifiée`],
   [/^Expense of XOF (\S+) recorded for (.+)$/s, (amount, category) => `Dépense de ${amount} XOF : ${exact[category] ?? category}`],
   [/^Follow-up scheduled for (.+): (.+)$/s, (name, note) => `Suivi prévu pour ${name} : ${note === "No notes" ? "sans note" : note}`],
-  [/^(transport|utilities|fuel|salary|maintenance|supplies|food|miscellaneous): (.+)$/, (category, rest) => `${exact[category]} : ${rest}`],
+  [/^(transport|utilities|fuel|salary|maintenance|supplies|food|miscellaneous): (.+)$/, (category, rest) => `${exact[category]} : ${/^\d+\.\d\d$/.test(rest) ? rest + " XOF" : rest}`],
   [/^Batch (\S+)$/, number => `Lot ${number}`],
   [/^Updated batch (\S+)$/, number => `Lot ${number} modifié`],
   [/^Updated pricing methods for (.+)$/s, name => `Méthodes de vente de ${name}`],
@@ -119,9 +139,15 @@ const patterns: [RegExp, (...parts: string[]) => string][] = [
 
 /** Text that came from the server, in the language of the interface. "Français / English" pairs are split. */
 export function serverText(message: string, french = document.documentElement.lang !== "en") {
+  return translated(message, french).replace(/\bXOF (\d+(?:\.\d+)?)|\b(\d+(?:\.\d+)?) XOF\b/g, (_all, after, before) => `${Number(after ?? before).toLocaleString(french ? "fr-SN" : "en-GB")} F\u00a0CFA`);
+}
+
+function translated(message: string, french: boolean): string {
   const parts = message.split(" / ");
   if (parts.length === 2 && /[éèàçêùôî’]|\b(le|la|les|de|un|une|cette?|votre|vous)\b/i.test(parts[0])) return parts[french ? 0 : 1];
-  if (!french) return message;
+  // Counter sales carry a technical name, and stock is stored as "80.00 piece".
+  message = message.replace(/Walk-in(?:Retail|Wholesale)Sale - .*? -\d{12}/g, french ? "client comptoir" : "walk-in customer");
+  if (!french) return message.replace(/^(New stock batch added for .+: )(.+)$/s, (_all, start, added) => start + readable(added, false));
   if (Object.hasOwn(exact, message)) return exact[message];
   for (const [pattern, write] of patterns) {
     const found = pattern.exec(message);

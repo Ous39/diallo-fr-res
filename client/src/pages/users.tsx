@@ -450,7 +450,7 @@ export default function UsersPage() {
                       <TableCell>
                         {user.lastLogin ? (
                           <span className="text-sm">
-                            {format(new Date(user.lastLogin), "MMM d, h:mm a")}
+                            {format(new Date(user.lastLogin), "PPp")}
                           </span>
                         ) : (
                           <span className="text-muted-foreground text-sm">{t("Never")}</span>
@@ -778,7 +778,7 @@ export default function UsersPage() {
                         <p className="text-sm text-muted-foreground">{serverText(log.details)}</p>
                       )}
                       <p className="text-xs text-muted-foreground mt-1">
-                        {format(new Date(log.createdAt), "MMM d, yyyy 'at' h:mm a")}
+                        {format(new Date(log.createdAt), "PPp")}
                       </p>
                     </div>
                   </div>

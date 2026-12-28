@@ -182,7 +182,7 @@ function formatDateSafe(value: string | Date | null | undefined) {
 
   if (Number.isNaN(date.getTime())) return String(value);
 
-  return format(date, "MMM d, yyyy");
+  return format(date, "PP");
 }
 
 const paymentSchema = z.object({

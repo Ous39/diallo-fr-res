@@ -136,14 +136,14 @@ export function generateSuggestedMethods(
   return suggestions;
 }
 
-export function formatStockWithConversions(quantity: number, config: UnitConfigLike) {
+export function formatStockWithConversions(quantity: number, config: UnitConfigLike, name: (unit: string) => string = titleize) {
   const derived = getDerivedUnitConfig(config);
-  const parts = [`${Number(quantity.toFixed(4))} ${titleize(derived.unit) || 'Unit'}`];
+  const parts = [`${Number(quantity.toFixed(4))} ${name(derived.unit) || 'Unit'}`];
   if (derived.subUnitName && derived.subUnitsPerUnit > 0) {
-    parts.push(`${Number((quantity * derived.subUnitsPerUnit).toFixed(4))} ${titleize(derived.subUnitName)}`);
+    parts.push(`${Number((quantity * derived.subUnitsPerUnit).toFixed(4))} ${name(derived.subUnitName)}`);
   }
   if (derived.weightUnit && derived.weightPerUnit > 0) {
-    parts.push(`${Number((quantity * derived.weightPerUnit).toFixed(4))} ${titleize(derived.weightUnit)}`);
+    parts.push(`${Number((quantity * derived.weightPerUnit).toFixed(4))} ${name(derived.weightUnit)}`);
   }
   return parts.join(' • ');
 }

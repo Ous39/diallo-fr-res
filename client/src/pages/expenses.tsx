@@ -385,7 +385,7 @@ export default function ExpensesPage() {
                     {paginatedExpenses.map((expense) => (
                       <TableRow key={expense.id} data-testid={`row-expense-${expense.id}`}>
                         <TableCell data-heading={t("Date")}>
-                          {format(new Date(expense.expenseDate), "MMM d, yyyy")}
+                          {format(new Date(expense.expenseDate), "PP")}
                         </TableCell>
                         <TableCell data-heading={t("Catégorie")}>
                           <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${getCategoryColor(expense.category)}`}>

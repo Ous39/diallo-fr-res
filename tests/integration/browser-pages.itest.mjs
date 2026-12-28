@@ -2,7 +2,7 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import puppeteer from "puppeteer";
-import { base, branch, customer, db, grant, PASSWORD, product, user } from "./harness.mjs";
+import { base, branch, customer, db, grant, PASSWORD, product, user, line, saleBody, cash } from "./harness.mjs";
 
 let browser, shop, admin, clerk;
 before(async () => {
@@ -75,4 +75,23 @@ test("R-06, S-25 long lists are compressed and the session cookie belongs to thi
   for (let i = 0; i < 12; i++) await product(shop);
   const list = await fetch(base + "/api/products", { headers: { cookie: cookie.split(";")[0], "accept-encoding": "gzip" } });
   assert.equal(list.headers.get("content-encoding"), "gzip"); assert.ok((await list.json()).length > 10);
+});
+test("U-17 stock pages, notifications, the owner console and the shop speak plain French", async () => {
+  await product(shop, { name: "Brique U17", unit: "piece" });
+  const sold = await product(shop, { name: "Ciment U17", unit: "bag" }), c = await customer(shop, { name: "Client U17", creditLimit: 500000 }), chief = await user("back_desk", shop), seller = await user("employee", shop);
+  await grant(chief, seller.id, ["sales.create", "payments.create"]);
+  assert.equal((await seller.post("/api/sales", saleBody([line(sold, 1)], 1000, { customerId: c.id }))).status, 201);
+  assert.equal((await seller.post("/api/sales", saleBody([line(sold, 1)], 1000, cash(1000)))).status, 201);
+  const view = await visit(chief); await view.page.evaluate(id => localStorage.setItem("activeShopId", String(id)), shop);
+  const seen = {};
+  for (const path of ["/products", "/inventory", "/warehouse", "/debtors", "/notifications", "/backdesk-console", "/activity-log"]) seen[path] = await view.open(path);
+  assert.match(seen["/products"], /10 pièces/); assert.match(seen["/inventory"], /8 \/ 10 sacs/);
+  assert.doesNotMatch(seen["/products"] + seen["/inventory"] + seen["/warehouse"], /\d (piece|bag|Piece|Bag)\b/);
+  assert.match(seen["/warehouse"], /Vente/); assert.doesNotMatch(seen["/warehouse"], /FIFO/);
+  assert.doesNotMatch(Object.values(seen).join("\n"), /(janv|févr|mars|avr|mai|juin|juil|août|sept|oct|nov|déc)\.? \d{1,2}, \d{4}/, "day before month");
+  assert.doesNotMatch(seen["/notifications"], /Walk-in|\.00 (bag|piece)/); assert.match(seen["/notifications"], /comptoir/);
+  await view.page.setViewport({ width: 390, height: 844 }); await view.open("/warehouse");
+  assert.ok(await view.page.$eval(".page-header h1", el => { const range = document.createRange(), text = el.firstChild; range.setStart(text, 0); range.setEnd(text, "Mouvements".length); return range.getClientRects().length === 1; }), "a title word is not cut in two on a phone");
+  assert.doesNotMatch(seen["/backdesk-console"], /\bD\d|Database connection|healthy|Session security|Low stock|Fix supplier/);
+  await view.close();
 });
