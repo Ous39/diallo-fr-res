@@ -433,7 +433,7 @@ export default function FollowUpsPage() {
 
   return (
     <div className="module-page module-follow-ups">
-      <BackDeskModuleTools moduleKey="follow_ups" moduleLabel="Follow-ups" tables={['follow_ups', 'appointments']} />
+      <BackDeskModuleTools moduleKey="follow_ups" moduleLabel={t("Follow-ups")} tables={['follow_ups', 'appointments']} />
       <div className="page-header flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold" data-testid="text-page-title">{t("Suivis et recouvrement")}</h1>

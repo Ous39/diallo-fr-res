@@ -685,10 +685,10 @@ export default function DebtorsPage() {
       <PageHeader
         title={t("Créances clients")}
         description={t("Suivez les factures impayées et encaissez les remboursements des clients.")}
-        actions={<Button onClick={() => openPaymentDialog()}><CreditCard className="h-4 w-4" />{t("Encaisser")}</Button>}
+        actions={debtAccess.canAccess && <Button onClick={() => openPaymentDialog()}><CreditCard className="h-4 w-4" />{t("Encaisser")}</Button>}
           secondaryAction={debtAccess.canAccess ? {label:t("Créance manuelle"), onClick:()=>setIsManualDebtDialogOpen(true), variant:"outline"} : undefined}
       />
-      <BackDeskModuleTools moduleKey="debtors" moduleLabel="Debtors" tables={['manual_debts', 'manual_debt_payments', 'customers']} />
+      <BackDeskModuleTools moduleKey="debtors" moduleLabel={t("Debtors")} tables={['manual_debts', 'manual_debt_payments', 'customers']} />
 
 
       <div className="module-summary grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -877,6 +877,7 @@ export default function DebtorsPage() {
                               <Button
                                 variant="outline"
                                 size="sm"
+                                disabled={!debtAccess.canAccess}
                                 onClick={() => openPaymentDialog(debtor)}
                               >
                                 <CreditCard className="mr-1 h-4 w-4" />{t("Encaisser")}</Button>
@@ -935,12 +936,13 @@ export default function DebtorsPage() {
                                                 {formatGMD(sale.balance)}
                                               </TableCell>
                                               <TableCell className="capitalize">
-                                                {sale.paymentStatus}
+                                                {enumLabel(sale.paymentStatus)}
                                               </TableCell>
                                               <TableCell>
                                                 <Button
                                                   size="sm"
                                                   variant="outline"
+                                                  disabled={!debtAccess.canAccess}
                                                   onClick={() => openPaymentDialog(debtor, sale)}
                                                 >{t("Encaisser")}</Button>
                                               </TableCell>
@@ -1098,6 +1100,7 @@ export default function DebtorsPage() {
                                 <Button
                                   size="sm"
                                   variant="outline"
+                                  disabled={!debtAccess.canAccess}
                                   onClick={() => openManualDebtPaymentDialog(debt)}
                                 >{t("Encaisser")}</Button>
                               )}

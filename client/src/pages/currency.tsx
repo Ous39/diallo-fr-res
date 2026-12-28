@@ -1,7 +1,7 @@
 import { t } from "@/lib/language";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { RefreshCw, CircleDollarSign, TrendingUp, Clock, Pencil, Check, X, Save } from "lucide-react";
+import { CircleDollarSign, TrendingUp, Clock, Pencil, Check, X, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -36,20 +36,6 @@ export default function CurrencyPage() {
 
   const { data: rates = [], isLoading } = useQuery<CurrencyRate[]>({
     queryKey: ["/api/currency-rates"],
-  });
-
-  const refreshMutation = useMutation({
-    mutationFn: async () => {
-      const res = await apiRequest("POST", "/api/currency-rates/refresh");
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/currency-rates"] });
-      toast({ title: t("Exchange rates updated") });
-    },
-    onError: () => {
-      toast({ variant: "destructive", title: t("Failed to update rates") });
-    },
   });
 
   const updateRateMutation = useMutation({
@@ -112,17 +98,7 @@ export default function CurrencyPage() {
         title={t("Devises")}
         description={t("Exchange rates and currency converter (XOF base)")}
       >
-        <Button
-          variant="outline"
-          onClick={() => refreshMutation.mutate()}
-          disabled={refreshMutation.isPending}
-          data-testid="button-refresh-rates"
-        >
-          <RefreshCw className={`h-4 w-4 mr-2 ${refreshMutation.isPending ? "animate-spin" : ""}`} />
-      <BackDeskModuleTools moduleKey="currency" moduleLabel="Currency" tables={['currency_rates']} />
-
-          {t("Refresh Rates")}
-        </Button>
+        <BackDeskModuleTools moduleKey="currency" moduleLabel={t("Currency")} tables={["currency_rates"]} />
       </PageHeader>
 
       <div className="grid gap-6 lg:grid-cols-2">

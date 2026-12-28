@@ -686,4 +686,7 @@ export const frenchLabels: Record<string, string> = {
   "Select": "Sélectionner",
   "Delete this appointment?": "Supprimer ce rendez-vous ?",
   "Delete this page?": "Supprimer cette page ?",
+  "Show or hide the menu": "Afficher ou masquer le menu",
+  "Select all": "Tout sélectionner",
+  "Dark mode": "Mode sombre",
 };

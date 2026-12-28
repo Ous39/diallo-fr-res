@@ -1088,7 +1088,7 @@ export default function SettlementsPage() {
         description={t("Track user sales, payments, expenses, reconciliation, and advanced cash settlement.")}
       >
         <div className="flex flex-wrap gap-2">
-          <BackDeskModuleTools moduleKey="settlements" moduleLabel="Settlements" tables={['cash_settlements', 'settlement_history']} />
+          <BackDeskModuleTools moduleKey="settlements" moduleLabel={t("Settlements")} tables={['cash_settlements', 'settlement_history']} />
 
           <Button variant="outline" size="sm" aria-label={t("Imprimer")} onClick={() => window.print()} disabled={isLoading} className="hidden sm:flex">
             <Printer className="h-4 w-4 mr-2" />{t("Imprimer")}</Button>

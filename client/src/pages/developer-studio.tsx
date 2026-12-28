@@ -263,7 +263,7 @@ export default function DeveloperStudioPage() {
                     <Label>Lock receipt brand to Jallow&apos;s Fruits</Label>
                     <p className="text-xs text-muted-foreground">Prevents old external branding from appearing on receipts.</p>
                   </div>
-                  <Switch checked={form.receiptBrandLock} onCheckedChange={(checked) => setForm({ ...form, receiptBrandLock: checked })} />
+                  <Switch aria-label="Receipt brand lock" checked={form.receiptBrandLock} onCheckedChange={(checked) => setForm({ ...form, receiptBrandLock: checked })} />
                 </div>
               </CardContent>
             </Card>

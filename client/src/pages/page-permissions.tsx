@@ -58,13 +58,14 @@ function roleLabel(role: string) {
 }
 
 interface PermissionStatusSwitchProps {
+  label: string;
   checked: boolean;
   disabled?: boolean;
   testId?: string;
   onCheckedChange?: (checked: boolean) => void;
 }
 
-function PermissionStatusSwitch({ checked, disabled, testId, onCheckedChange }: PermissionStatusSwitchProps) {
+function PermissionStatusSwitch({ label, checked, disabled, testId, onCheckedChange }: PermissionStatusSwitchProps) {
   return (
     <div
       className={`flex min-w-[118px] items-center justify-between gap-2 rounded-full border px-2.5 py-1.5 shadow-sm transition-colors ${
@@ -79,6 +80,7 @@ function PermissionStatusSwitch({ checked, disabled, testId, onCheckedChange }: 
         {checked ? "ON" : "OFF"}
       </span>
       <Switch
+        aria-label={label}
         checked={checked}
         disabled={disabled}
         onCheckedChange={onCheckedChange}
@@ -537,21 +539,13 @@ export default function PagePermissionsPage() {
                                   <p className="text-xs text-muted-foreground mt-1">{page.description}</p>
                                   <p className="text-[11px] text-muted-foreground mt-2 font-mono">{page.path}</p>
                                 </div>
-                                <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <PermissionStatusSwitch
-                                      checked={currentValue}
-                                      disabled={disabled}
-                                      onCheckedChange={(checked) => handlePermissionChange(page.path, checked)}
-                                      testId={`switch-permission-${page.path.replace(/\//g, "")}`}
-                                    />
-                                  </TooltipTrigger>
-                                  <TooltipContent>
-                                    {ALWAYS_ALLOWED_PAGE_PATHS.has(page.path) && "Always allowed (safe landing page)"}
-                                    {page.adminOnly && "Role protected – employees cannot access"}
-                                    {!disabled && (currentValue ? t("Allow access") : t("Block access"))}
-                                  </TooltipContent>
-                                </Tooltip>
+                                <PermissionStatusSwitch
+                                  label={page.name}
+                                  checked={currentValue}
+                                  disabled={disabled}
+                                  onCheckedChange={(checked) => handlePermissionChange(page.path, checked)}
+                                  testId={`switch-permission-${page.path.replace(/\//g, "")}`}
+                                />
                               </div>
                               {ALWAYS_ALLOWED_PAGE_PATHS.has(page.path) && (
                                 <p className="mt-2 text-xs text-emerald-600 flex items-center gap-1">
@@ -644,6 +638,7 @@ export default function PagePermissionsPage() {
                                     </div>
 
                                     <PermissionStatusSwitch
+                                      label={action.label}
                                       checked={currentValue}
                                       onCheckedChange={(checked) => handleActionPermissionChange(action.key, checked)}
                                       testId={`switch-action-${action.key.replace(/[^a-z0-9]/gi, "-")}`}

@@ -348,6 +348,7 @@ export default function NotificationsPage() {
             <div className="flex items-center gap-2 px-4 py-2 bg-muted/30 rounded-md">
               <Checkbox
                 id="select-all"
+                aria-label={t("Select all")}
                 checked={
                   paginatedNotifications.length > 0 &&
                   selectedIds.size === paginatedNotifications.length

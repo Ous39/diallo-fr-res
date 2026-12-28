@@ -1,3 +1,4 @@
+import { useActionAccess } from "@/lib/action-permissions";
 import { RecordsPager } from "@/components/records-pager";
 import { useResultsStart } from "@/hooks/use-results-start";
 import { t } from "@/lib/language";
@@ -138,6 +139,7 @@ const paymentSchema = z.object({
 type PaymentForm = z.infer<typeof paymentSchema>;
 
 export default function CreditorsPage() {
+  const canPay = useActionAccess("suppliers.manage").canAccess;
   const { toast } = useToast();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -370,13 +372,13 @@ export default function CreditorsPage() {
       <PageHeader
         title={t("Dettes fournisseurs")}
         description={t("Consultez les dettes envers les fournisseurs et enregistrez les remboursements.")}
-        action={{
+        action={canPay && {
           label: t("Enregistrer un paiement"),
           onClick: () => openPaymentDialog(),
           icon: Plus,
         }}
       />
-      <BackDeskModuleTools moduleKey="creditors" moduleLabel="Creditors" tables={['supplier_payments', 'suppliers', 'inventory_batches']} />
+      <BackDeskModuleTools moduleKey="creditors" moduleLabel={t("Creditors")} tables={['supplier_payments', 'suppliers', 'inventory_batches']} />
 
       <div className="module-summary grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
@@ -566,12 +568,13 @@ export default function CreditorsPage() {
                               <Button
                                 variant="outline"
                                 size="sm"
+                                disabled={!canPay}
                                 onClick={() => openPaymentDialog(creditor)}
                                 data-testid={`button-pay-creditor-${creditor.id}`}
                               >
                                 <HandCoins className="mr-1 h-4 w-4" />{t("Payer")}</Button>
 
-                              {balance > 0 && (
+                              {canPay && balance > 0 && (
                                 <Button
                                   variant="secondary"
                                   size="sm"

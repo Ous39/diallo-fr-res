@@ -511,7 +511,7 @@ function ReportContent() {
       <div className="finance-page reports-page space-y-5">
         <PageHeader title={t("Rapports")} description={t("Consultez les ventes, stocks et finances du commerce.")}>
           <div className="flex flex-wrap items-center gap-2">
-            <BackDeskModuleTools moduleKey="reports" moduleLabel="Reports" tables={['sales', 'payments', 'expenses', 'orders', 'activity_logs']} />
+            <BackDeskModuleTools moduleKey="reports" moduleLabel={t("Reports")} tables={['sales', 'payments', 'expenses', 'orders', 'activity_logs']} />
             <Select value={periodPreset} onValueChange={handlePeriodPresetChange}>
               <SelectTrigger aria-label={t("Période")} className="w-full sm:w-[220px]">
                 <Calendar className="h-4 w-4 mr-2" />

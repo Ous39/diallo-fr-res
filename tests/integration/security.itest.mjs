@@ -160,6 +160,19 @@ test("S-18 developer hand-off notes are not shown to every employee", async () =
   assert.ok(JSON.stringify((await owner.get("/api/ui-config")).data).includes("server password hint"));
 });
 
+test("S-23 the approve-expenses permission works, within the branch and never for one's own expense", async () => {
+  const other = await branch(), seller = await user("employee", main), chief = await user("employee", main), outsider = await user("employee", other);
+  await grant(owner, seller.id, ["expenses.create"]);
+  for (const one of [chief, outsider]) await grant(owner, one.id, ["expenses.create", "expenses.approve"]);
+  const spend = async who => (await who.post("/api/expenses", { category: "fuel", amount: "500", description: "essence", expenseDate: new Date().toISOString() })).data;
+  const theirs = await spend(seller), own = await spend(chief);
+  assert.equal((await seller.post(`/api/expenses/${theirs.id}/approve`)).status, 403);
+  assert.equal((await outsider.post(`/api/expenses/${theirs.id}/approve`)).status, 404);
+  assert.equal((await chief.post(`/api/expenses/${own.id}/approve`)).status, 403);
+  assert.equal((await chief.post(`/api/expenses/${theirs.id}/approve`)).status, 200);
+  assert.equal((await row("expenses", theirs.id)).is_approved, true);
+});
+
 test("S-19 every staff endpoint refuses a visitor who is not signed in", async () => {
   const anonymous = client();
   for (const p of ["products", "inventory/batches", "suppliers", "customers", "sales", "sales/1", "sales/1/receipt/pdf", "payments", "orders", "orders/1", "orders/qr-poster", "notifications", "settlements", "settlements/advanced", "reports/stats", "reports/export/sales", "users", "settings", "expenses", "follow-ups", "appointments", "stock-movements", "creditors", "debtors", "manual-debts", "settlement-history", "activity-logs", "backdesk/overview", "backdesk/table/users", "ui-config", "shops", "profile", "page-permissions", "currency-rates", "custom-pages"])

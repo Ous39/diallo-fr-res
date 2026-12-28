@@ -1,3 +1,4 @@
+import { useActionAccess } from "@/lib/action-permissions";
 import { RecordsPager } from "@/components/records-pager";
 import { useResultsStart } from "@/hooks/use-results-start";
 import { t } from "@/lib/language";
@@ -118,6 +119,7 @@ const defaultFormValues: BatchFormData = {
 };
 
 export default function InventoryPage() {
+  const canReceive = useActionAccess("stock.create_movement").canAccess;
   const [search, setSearch] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
@@ -427,13 +429,13 @@ export default function InventoryPage() {
       <PageHeader
         title={t("Inventaire")}
         description={t("Consultez les quantités en stock et enregistrez les arrivages.")}
-        action={{
+        action={canReceive && {
           label: t("Entrée de stock"),
           onClick: () => setIsDialogOpen(true),
           icon: Plus,
         }}
       />
-      <BackDeskModuleTools moduleKey="stock_movements" moduleLabel="Stock Movements" tables={['inventory_batches', 'stock_movements', 'reserved_inventory']} />
+      <BackDeskModuleTools moduleKey="stock_movements" moduleLabel={t("Stock Movements")} tables={['inventory_batches', 'stock_movements', 'reserved_inventory']} />
 
       <div className="module-summary grid grid-cols-2 gap-4 lg:grid-cols-3">
         <Card>
@@ -517,7 +519,7 @@ export default function InventoryPage() {
             </p>
 
             {!search && (
-              <Button onClick={() => setIsDialogOpen(true)}>
+              <Button disabled={!canReceive} onClick={() => setIsDialogOpen(true)}>
                 <Plus className="mr-2 h-4 w-4" />{t("Entrée de stock")}</Button>
             )}
           </CardContent>

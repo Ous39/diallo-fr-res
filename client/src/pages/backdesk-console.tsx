@@ -1109,6 +1109,7 @@ export default function BackDeskConsolePage() {
                   <p className="text-sm text-muted-foreground">{t("Only for trusted clients.")}</p>
                 </div>
                 <Switch
+                  aria-label={t("Can Admin create Admin?")}
                   checked={Boolean(clientControls?.adminCanCreateAdmins)}
                   onCheckedChange={(checked) => updateClientControlsMutation.mutate({ adminCanCreateAdmins: checked })}
                   disabled={updateClientControlsMutation.isPending}
@@ -1407,6 +1408,7 @@ export default function BackDeskConsolePage() {
                     <TableRow>
                       <TableHead className="w-10">
                         <Checkbox
+                          aria-label={t("Select all")}
                           checked={selectedRecordIds.size === paginatedRecords.length && paginatedRecords.length > 0}
                           onCheckedChange={(checked) => {
                             if (checked) {
@@ -1441,6 +1443,7 @@ export default function BackDeskConsolePage() {
                           <TableRow key={recordId}>
                             <TableCell>
                               <Checkbox
+                                aria-label={`${t("Select")} ${recordId}`}
                                 checked={selectedRecordIds.has(recordId)}
                                 onCheckedChange={(checked) => {
                                   const newSet = new Set(selectedRecordIds);

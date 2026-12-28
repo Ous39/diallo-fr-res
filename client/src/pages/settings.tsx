@@ -490,6 +490,7 @@ export default function SettingsPage() {
                   </p>
                 </div>
                 <Switch
+                  aria-label={t("Dark mode")}
                   checked={theme === "dark"}
                   onCheckedChange={(checked) => setTheme(checked ? "dark" : "light")}
                   data-testid="switch-dark-mode"

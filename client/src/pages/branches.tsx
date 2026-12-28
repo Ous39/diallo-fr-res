@@ -400,7 +400,7 @@ export default function BranchesPage() {
                 <Label className="text-base">{t("Boutique active")}</Label>
                 <p className="text-sm text-muted-foreground">{t("Inactive branches stay in reports but should not be used for new day-to-day transactions.")}</p>
               </div>
-              <Switch checked={form.isActive} onCheckedChange={(checked) => setForm({ ...form, isActive: checked })} disabled={!!editing?.isDefault} />
+              <Switch aria-label={t("Active")} checked={form.isActive} onCheckedChange={(checked) => setForm({ ...form, isActive: checked })} disabled={!!editing?.isDefault} />
             </div>
           </div>
           <DialogFooter>

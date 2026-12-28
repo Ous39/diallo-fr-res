@@ -4444,9 +4444,6 @@ app.get("/api/settlements/reconciliation-summary", requireAuth, async (req, res)
     }
   });
 
-  app.post("/api/currency-rates/refresh", requireAdmin, async (_req, res) => {
-    res.status(400).json({ message: "Saisissez les taux de change vérifiés manuellement." });
-  });
 
 
 function flattenReportRows(data: any): Record<string, any>[] {
@@ -5370,9 +5367,15 @@ function toExcelXml(rows: Record<string, any>[]): string {
     }
   });
 
-  app.post("/api/expenses/:id/approve", requireAdmin, async (req, res) => {
+  app.post("/api/expenses/:id/approve", requireAuth, async (req, res) => {
     try {
+      if (!(await requireActionPermission(req, res, "expenses.approve"))) return;
+      const user = await storage.getUser(req.session.userId!);
       const pending = await storage.getExpense(Number(req.params.id));
+      // Staff given this permission approve their colleagues' expenses in their own branch, never their own.
+      if (pending && !isAdminLikeRole(user?.role) && pending.shopId !== user?.shopId) return res.status(404).json({ message: "Expense not found" });
+      if (pending && !isAdminLikeRole(user?.role) && pending.createdBy === user?.id) return res.status(403).json({ message: "Une autre personne doit approuver votre dépense. / Someone else must approve your own expense." });
+      if (pending?.isApproved) return res.json(pending);
       if (pending && await storage.settlementLocks(pending.shopId, pending.createdBy, pending.expenseDate)) return res.status(409).json(lockedMessage);
       const expense = pending && await storage.approveExpense(pending.id, req.session.userId!);
       if (!expense) {

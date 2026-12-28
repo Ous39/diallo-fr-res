@@ -1,3 +1,4 @@
+import { useActionAccess } from "@/lib/action-permissions";
 import { RecordsPager } from "@/components/records-pager";
 import { useResultsStart } from "@/hooks/use-results-start";
 import { t } from "@/lib/language";
@@ -97,6 +98,10 @@ type ExpenseForm = z.infer<typeof expenseSchema>;
 
 export default function ExpensesPage() {
   const { user, isAdmin } = useAuth();
+  const canCreate = useActionAccess("expenses.create").canAccess;
+  const canEdit = useActionAccess("expenses.edit").canAccess;
+  const canDelete = useActionAccess("expenses.delete").canAccess;
+  const canApprove = useActionAccess("expenses.approve").canAccess;
   const { toast } = useToast();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
@@ -281,13 +286,13 @@ export default function ExpensesPage() {
       <PageHeader
         title={t("Dépenses")}
         description={t("Enregistrez et suivez les dépenses du commerce.")}
-        action={{
+        action={canCreate && {
           label: t("Ajouter une dépense"),
           onClick: handleOpenCreate,
           icon: Plus,
         }}
       />
-      <BackDeskModuleTools moduleKey="expenses" moduleLabel="Expenses" tables={['expenses']} />
+      <BackDeskModuleTools moduleKey="expenses" moduleLabel={t("Expenses")} tables={['expenses']} />
 
       <div className="module-summary grid gap-4 grid-cols-2 lg:grid-cols-3">
         <Card>
@@ -408,7 +413,7 @@ export default function ExpensesPage() {
                         )}
                         <TableCell data-heading="" className="text-right">
                           <div className="flex justify-end gap-2">
-                            {isAdmin && !expense.isApproved && (
+                            {canApprove && !expense.isApproved && (isAdmin || expense.createdBy !== user?.id) && (
                               <Button
                                 size="icon"
                                 variant="ghost"
@@ -422,7 +427,7 @@ export default function ExpensesPage() {
                             )}
                             {(!expense.isApproved || isAdmin) && (
                               <>
-                                <Button
+                                {canEdit && <Button
                                   size="icon"
                                   variant="ghost"
                                   onClick={() => handleOpenEdit(expense)}
@@ -430,8 +435,8 @@ export default function ExpensesPage() {
                                   data-testid={`button-edit-${expense.id}`}
                                 >
                                   <Pencil className="h-4 w-4" />
-                                </Button>
-                                <Button
+                                </Button>}
+                                {canDelete && <Button
                                   size="icon"
                                   variant="ghost"
                                   onClick={() => setDeleteId(expense.id)}
@@ -439,7 +444,7 @@ export default function ExpensesPage() {
                                   data-testid={`button-delete-${expense.id}`}
                                 >
                                   <Trash2 className="h-4 w-4 text-destructive" />
-                                </Button>
+                                </Button>}
                               </>
                             )}
                           </div>

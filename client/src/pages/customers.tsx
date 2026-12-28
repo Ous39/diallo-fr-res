@@ -111,7 +111,7 @@ export default function CustomersPage() {
           icon: Plus,
         }}
       />
-      <BackDeskModuleTools moduleKey="customers" moduleLabel="Customers" tables={['customers', 'customer_custom_field_values']} />
+      <BackDeskModuleTools moduleKey="customers" moduleLabel={t("Customers")} tables={['customers', 'customer_custom_field_values']} />
 
       <div className="module-tools flex flex-col sm:flex-row gap-4">
         <div className="relative flex-1">

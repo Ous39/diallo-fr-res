@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { t } from "@/lib/language"
 import { Slot } from "@radix-ui/react-slot"
 import { cva, VariantProps } from "class-variance-authority"
 import { PanelLeftIcon } from "lucide-react"
@@ -273,7 +274,7 @@ function SidebarTrigger({
       {...props}
     >
       <PanelLeftIcon />
-      <span className="sr-only">Toggle Sidebar</span>
+      <span className="sr-only">{t("Afficher ou masquer le menu")}</span>
     </Button>
   )
 }
