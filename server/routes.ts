@@ -40,6 +40,7 @@ import { sendWhatsAppReceipt } from "./services/whatsapp";
 import { resolveMethodFactorFromProduct } from "@shared/unit-config";
 import { isAdminLikeRole, isBackDeskRole, isDeveloperRole, canRoleAssignTarget, canUserManageTarget, filterVisibleUsersForRole, getBackDeskAccessibleModules } from "./backdesk";
 import { registerBackDeskConsoleRoutes } from "./backdesk-console";
+import { inexactMethods } from "@shared/exact-units";
 import { loginDelay, loginFailed, loginSucceeded } from "./services/login-guard";
 
 declare module "express-session" {
@@ -285,36 +286,14 @@ function generateInvoiceNumber(): string {
   const date = new Date();
   const year = date.getFullYear().toString().slice(-2);
   const month = (date.getMonth() + 1).toString().padStart(2, "0");
-  const random = Math.floor(Math.random() * 10000).toString().padStart(4, "0");
-  return `INV-${year}${month}-${random}`;
-}
-
-function generateOrderNumber(): string {
-  const date = new Date();
-  const year = date.getFullYear().toString().slice(-2);
-  const month = (date.getMonth() + 1).toString().padStart(2, "0");
-  const random = Math.floor(Math.random() * 10000).toString().padStart(4, "0");
-  return `ORD-${year}${month}-${random}`;
+  // Six digits, and the storage layer draws again if a number is already taken.
+  return `INV-${year}${month}-${crypto.randomInt(1_000_000).toString().padStart(6, "0")}`;
 }
 
 // Helper function to remove sensitive fields from user objects
 function sanitizeUser(user: any) {
   const { password, twoFactorSecret, twoFactorBackupCodes, ...sanitized } = user;
   return sanitized;
-}
-
-// Helper function to calculate payment status
-function calculatePaymentStatus(
-  total: number,
-  amountPaid: number,
-  balance: number
-): "pending" | "partial" | "paid" {
-  if (balance <= 0) {
-    return "paid"; // Fully paid (or overpaid)
-  } else if (amountPaid > 0) {
-    return "partial"; // Partially paid
-  }
-  return "pending"; // No payment made
 }
 
 // Helper function to create notifications - ADDED THIS FUNCTION
@@ -364,127 +343,6 @@ function safeMoney(value: unknown): number {
 function formatMoney(value: unknown): string {
   return safeMoney(value).toFixed(2);
 }
-
-// Helper function to generate professional batch number
-function generateBatchNumber(productId: number): string {
-  const date = new Date();
-  const year = date.getFullYear().toString();
-  const month = (date.getMonth() + 1).toString().padStart(2, "0");
-  const day = date.getDate().toString().padStart(2, "0");
-
-  // Get random sequence (3 digits)
-  const random = Math.floor(Math.random() * 1000).toString().padStart(3, "0");
-
-  // Format: BATCH-PRODID-YYYYMMDD-XXX (e.g., BATCH-123-20250202-042)
-  return `BATCH-${productId}-${year}${month}${day}-${random}`;
-}
-
-// Helper function to reserve inventory for an order
-const SALES_METHOD_LABELS: Record<string, string> = {
-  kg: "Kg",
-  half_kg: "Half Kg",
-  box: "Box",
-  half_box: "Half Box",
-  bag:"Bag",
-  half: "Half Bag",
-  crate: "Crate",
-  half_crate: "Half Crate",
-  dozen: "Dozen",
-  half_dozen: "Half Dozen",
-  unit: "Unit",
-};
-
-function getAllowedSalesMethods(productUnit?: string): string[] {
-  switch ((productUnit || "").toLowerCase()) {
-    case "kg":
-      return ["kg", "half_kg"];
-    case "box":
-      return ["box", "half_box"];
-       case "bag":
-      return ["bag", "half_bag"];
-    case "crate":
-      return ["crate", "half_crate"];
-    case "dozen":
-      return ["dozen", "half_dozen", "unit"];
-    case "piece":
-      return ["unit"];
-    default:
-      return ["unit"];
-  }
-}
-
-function getStockQuantityFromSalesMethod(
-  productUnit: string,
-  salesMethod: string,
-  saleQuantity: number
-): number {
-  if (!saleQuantity || saleQuantity <= 0) return 0;
-
-  // Special case: product stored in dozens but sold in units
-  if (productUnit === "dozen" && salesMethod === "unit") {
-    return saleQuantity / 12;
-  }
-
-  const factorMap: Record<string, number> = {
-    kg: 1,
-    half_kg: 0.5,
-    box: 1,
-    half_box: 0.5,
-    bags:1,
-    half_bag:0.5,
-    crate: 1,
-    half_crate: 0.5,
-    dozen: 1,
-    half_dozen: 0.5,
-    unit: 1,
-  };
-
-  const factor = factorMap[salesMethod];
-  if (!factor) {
-    throw new Error(`Unsupported sales method: ${salesMethod}`);
-  }
-
-  return saleQuantity * factor;
-}
-
-// Helper function to reduce inventory for sale items
-async function reduceInventoryForSale(items: any[]) {
-  for (const item of items) {
-    const productId = parseInt(item.productId);
-    const quantity = parseFloat(item.quantity);
-
-    const product = await storage.getProduct(productId);
-    if (!product) {
-      throw new Error(`Product with ID ${productId} not found`);
-    }
-
-    const currentStock = await storage.getProductStock(productId);
-    if (currentStock < quantity) {
-      throw new Error(`Insufficient stock for ${product.name}. Available: ${currentStock}, Requested: ${quantity}`);
-    }
-
-  }
-}
-
-// Helper function to update order items
-async function updateOrderItems(orderId: number, items: any[]) {
-
-  // Delete existing items
-  await db.delete(orderItems).where(eq(orderItems.orderId, orderId));
-
-  // Insert new items
-  for (const item of items) {
-    await db.insert(orderItems).values({
-      orderId,
-      productId: item.productId,
-      quantity: item.quantity,
-      unitPrice: item.unitPrice,
-      totalPrice: item.totalPrice,
-      batchId: item.batchId || null,
-    });
-  }
-}
-
 
 function normalizeShopCode(value: string) {
   return String(value || "")
@@ -1275,6 +1133,7 @@ export async function registerRoutes(
       await getDefaultShopId();
       const from = req.query.from ? new Date(String(req.query.from)) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
       const to = req.query.to ? new Date(String(req.query.to)) : new Date();
+      if (!Number.isFinite(from.getTime()) || !Number.isFinite(to.getTime()) || from > to) return res.status(400).json({ message: "Invalid date range" });
       from.setHours(0, 0, 0, 0);
       to.setHours(23, 59, 59, 999);
 
@@ -1289,13 +1148,19 @@ export async function registerRoutes(
           LEFT JOIN users u ON u.id = s.created_by
           WHERE s.cancelled_at IS NULL AND s.created_at BETWEEN ${from} AND ${to}
           GROUP BY COALESCE(s.shop_id, u.shop_id)
+        ), cost_rollup AS (
+          SELECT s.shop_id, COALESCE(SUM(m.total_value), 0) AS cost_of_goods
+          FROM stock_movements m JOIN sales s ON s.invoice_number = m.reference_number
+          WHERE m.reference_type = 'sale' AND m.movement_type = 'out'
+            AND s.cancelled_at IS NULL AND s.created_at BETWEEN ${from} AND ${to}
+          GROUP BY s.shop_id
         ), expense_rollup AS (
           SELECT COALESCE(e.shop_id, u.shop_id) AS shop_id,
                  COUNT(e.id)::int AS expense_count,
                  COALESCE(SUM(e.amount::decimal), 0) AS expenses
           FROM expenses e
           LEFT JOIN users u ON u.id = e.created_by
-          WHERE e.created_at BETWEEN ${from} AND ${to}
+          WHERE e.is_approved AND e.expense_date BETWEEN ${from} AND ${to}
           GROUP BY COALESCE(e.shop_id, u.shop_id)
         ), order_rollup AS (
           SELECT COALESCE(o.shop_id, u.shop_id) AS shop_id,
@@ -1303,7 +1168,7 @@ export async function registerRoutes(
                  COALESCE(SUM(o.total_amount::decimal), 0) AS order_value
           FROM orders o
           LEFT JOIN users u ON u.id = o.created_by
-          WHERE o.created_at BETWEEN ${from} AND ${to}
+          WHERE o.status <> 'cancelled' AND o.created_at BETWEEN ${from} AND ${to}
           GROUP BY COALESCE(o.shop_id, u.shop_id)
         ), user_rollup AS (
           SELECT shop_id, COUNT(id)::int AS user_count
@@ -1349,9 +1214,11 @@ export async function registerRoutes(
                COALESCE(supr.supplier_count, 0) AS "supplierCount",
                COALESCE(nr.notification_count, 0) AS "notificationCount",
                COALESCE(ir.inventory_value, 0) AS "inventoryValue",
-               COALESCE(sr.revenue, 0) - COALESCE(er.expenses, 0) AS profit
+               COALESCE(cg.cost_of_goods, 0) AS "costOfGoods",
+               COALESCE(sr.revenue, 0) - COALESCE(cg.cost_of_goods, 0) - COALESCE(er.expenses, 0) AS profit
         FROM shops sh
         LEFT JOIN sale_rollup sr ON sr.shop_id = sh.id
+        LEFT JOIN cost_rollup cg ON cg.shop_id = sh.id
         LEFT JOIN expense_rollup er ON er.shop_id = sh.id
         LEFT JOIN order_rollup orx ON orx.shop_id = sh.id
         LEFT JOIN user_rollup ur ON ur.shop_id = sh.id
@@ -1446,6 +1313,13 @@ export async function registerRoutes(
   const productMethodsSchema = z.array(z.object({ methodName: z.string().trim().min(1).max(80), factor: z.coerce.number().finite().min(0.000001).max(99999999), retailPrice: productMoney, wholesalePrice: productMoney, isDefault: z.boolean().optional() })).min(1).max(100).superRefine((methods, ctx) => {
     if (new Set(methods.map(m => m.methodName.toLowerCase())).size !== methods.length || methods.filter(m => m.isDefault).length > 1) ctx.addIssue({ code: 'custom', message: 'Duplicate methods or multiple default methods' });
   });
+  type UnitInput = Partial<z.infer<typeof editableProduct>>;
+  function unitProblem(product: UnitInput, methods?: z.infer<typeof productMethodsSchema>) {
+    const names = inexactMethods((methods ?? []).map(m => ({ methodName: m.methodName, factor: resolveMethodFactorFromProduct(product, m.methodName, m.factor) }))).map(m => m.methodName);
+    if (!names.length) return null;
+    return { code: "UNIT_NOT_EXACT", methods: names, message:
+      `Unité impossible à déduire exactement du stock : ${names.join(", ")}. Gérez le stock dans la plus petite unité vendue (ex. pièce) et ajoutez la boîte avec un facteur de 12. / Cannot be deducted exactly from stock: ${names.join(", ")}. Count stock in the smallest unit sold (e.g. piece) and add the box with a factor of 12.` };
+  }
   async function scopedProduct(req: Request, res: Response) {
     const id = Number(req.params.id);
     if (!Number.isSafeInteger(id) || id <= 0) { res.status(400).json({ message: 'Invalid product ID' }); return; }
@@ -1491,6 +1365,8 @@ export async function registerRoutes(
       if (!result.success) {
         return res.status(400).json({ message: "Invalid product data", errors: result.error.issues });
       }
+      const problem = unitProblem(result.data, methods.data);
+      if (problem) return res.status(400).json(problem);
       const currentUser = await storage.getUser(req.session.userId!);
       const product = await storage.createProduct({ ...result.data, createdBy: req.session.userId, shopId: await resolveWriteShopId(req, currentUser) } as any, methods.data, req.body.publicVisible);
       await logActivity(req.session.userId, "created", "product", product.id, product.name, req.ip);
@@ -1523,6 +1399,14 @@ export async function registerRoutes(
       const result = editableProduct.partial().safeParse(req.body);
       const methods = productMethodsSchema.optional().safeParse(req.body.pricingMethods);
       if (!result.success || !methods.success) return res.status(400).json({ message: "Invalid product or pricing data", errors: [...(!result.success ? result.error.issues : []), ...(!methods.success ? methods.error.issues : [])] });
+      const problem = unitProblem({ ...existing, ...result.data } as UnitInput, methods.data);
+      if (problem) return res.status(400).json(problem);
+      // 10 boxes must not silently become 10 pieces.
+      if (result.data.unit !== undefined && result.data.unit.toLowerCase() !== existing.unit.toLowerCase() && req.body.confirmUnitChange !== true) {
+        const inStock = await storage.getProductStock(existing.id);
+        if (inStock > 0) return res.status(409).json({ code: "UNIT_CHANGE", message:
+          `Il reste ${inStock} ${existing.unit} en stock. Changer l’unité ne convertit pas ce stock. / ${inStock} ${existing.unit} are still in stock. Changing the unit does not convert them.` });
+      }
       const product = await storage.updateProduct(existing.id, result.data, methods.data, req.body.publicVisible);
       if (!product) {
         return res.status(404).json({ message: "Product not found" });
@@ -1569,6 +1453,8 @@ app.put("/api/products/:id/sales-methods", requireAuth, async (req, res) => {
     const productId = product.id;
     const result = productMethodsSchema.safeParse(req.body.methods);
     if (!result.success) return res.status(400).json({ message: "Invalid pricing methods", errors: result.error.issues });
+    const problem = unitProblem(product as UnitInput, result.data);
+    if (problem) return res.status(400).json(problem);
     const saved = await storage.replaceProductSalesMethods(productId, result.data);
 
     await logActivity(
@@ -1643,6 +1529,9 @@ app.put("/api/products/:id/sales-methods", requireAuth, async (req, res) => {
     }
 
     const remainingBalance = Number(scaled(totalCost.toFixed(2))-scaled(amountPaid.toFixed(2)))/100;
+
+    if (remainingBalance > 0 && !supplierId) return res.status(400).json({ code: "SUPPLIER_REQUIRED", message:
+      "Choisissez le fournisseur à payer, ou indiquez le montant total comme payé. / Choose the supplier who is owed, or enter the full amount as paid." });
 
     const paymentStatus =
       remainingBalance <= 0
@@ -2495,6 +2384,7 @@ app.post("/api/sales/:id/share/whatsapp", requireAuth, receiptAction(false,"what
     if (!customer) {
       return res.status(404).json({ message: "Customer not found" });
     }
+    if (!customer.isActive) return res.status(400).json({ message: "Ce client est désactivé. / This customer is deactivated." });
 
     const creditLimit = customer.creditLimit || "0";
     const currentBalance = customer.currentBalance || "0";
@@ -2616,7 +2506,7 @@ app.post("/api/sales/:id/share/whatsapp", requireAuth, receiptAction(false,"what
 
     const sale = await storage.createSale(
       {
-        invoiceNumber: generateInvoiceNumber(),
+        invoiceNumber: generateInvoiceNumber,
         checkoutRequestId: requestId,
         customerId: payload.customerId,
         walkInLabel: payload.walkInLabel || null,
@@ -3501,7 +3391,7 @@ app.put("/api/sales/:id", requireAuth, async (req, res) => {
       const id=Number(req.params.id);
       if(!Number.isSafeInteger(id)||id<=0)return res.status(400).json({message:'Invalid order ID'});
       const { tender, method, pickupLater, expectedBalance, reference } = checkout.data;
-      const result=await storage.convertOrderToSale(id,user.id,generateInvoiceNumber(),user.shopId,isAdminLikeRole(user.role),{ tender, method, pickupLater, expectedBalance, reference });
+      const result=await storage.convertOrderToSale(id,user.id,generateInvoiceNumber,user.shopId,isAdminLikeRole(user.role),{ tender, method, pickupLater, expectedBalance, reference });
       if(result.created)try{await logActivity(user.id,'converted','order',id,`${result.order.orderNumber} -> ${result.sale.invoiceNumber}`,req.ip);}catch(e){console.error('Order audit write failed');}
       res.status(result.created?201:200).json({order:result.order,sale:result.sale,created:result.created,change:'change' in result?result.change:null});
     } catch(error) {

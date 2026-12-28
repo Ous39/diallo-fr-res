@@ -1,11 +1,8 @@
-import puppeteer from "puppeteer";
+import { launchBrowser } from "./receiptRenderer";
 import { htmlText, type ExportTable } from "./report-export";
 
 export async function generateReportPDF(title: string, period: string, tables: ExportTable[], fr: boolean): Promise<Buffer> {
-  const browser = await puppeteer.launch({
-    headless: true,
-    executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || process.env.CHROME_BIN || undefined,
-  });
+  const browser = await launchBrowser();
   try {
     const page = await browser.newPage();
     await page.setJavaScriptEnabled(false);

@@ -74,7 +74,7 @@ async function findChromiumPath(): Promise<string | undefined> {
   return undefined;
 }
 
-async function launchBrowser(): Promise<Browser> {
+export async function launchBrowser(): Promise<Browser> {
   const executablePath = await findChromiumPath();
 
   const args = [
