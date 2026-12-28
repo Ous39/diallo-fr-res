@@ -8,7 +8,7 @@ export const base = process.env.TEST_BASE_URL;
 const url = new URL(process.env.TEST_DATABASE_URL || "postgres://missing/none");
 if (!base || !["127.0.0.1", "localhost"].includes(new URL(base).hostname) || !/^\/diallo_freres_test_[a-z0-9_]+$/.test(url.pathname))
   throw Error("Run these tests with: npm run test:integration (they refuse any database that is not a throwaway test database)");
-export const db = new pg.Pool({ connectionString: url.toString(), max: 5 });
+export const db = new pg.Pool({ connectionString: url.toString(), max: 5, options: "-c timezone=Africa/Dakar" });
 export const PASSWORD = "Integration-Test-1";
 export const uuid = () => crypto.randomUUID();
 let n = Date.now() % 1e6;

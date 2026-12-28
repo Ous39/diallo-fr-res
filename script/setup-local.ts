@@ -11,7 +11,7 @@ async function main() {
   const email = process.env.OWNER_EMAIL?.trim().toLowerCase();
   const password = process.env.OWNER_PASSWORD;
   if (!email || !email.includes("@") || !password || password.length < 12 || password.startsWith("REPLACE_")) throw new Error("Set OWNER_EMAIL and OWNER_PASSWORD (12+ characters) in .env");
-  const pool = new Pool({connectionString: url.toString()});
+  const pool = new Pool({connectionString: url.toString(), options: "-c timezone=Africa/Dakar"});
   try {
     const existing = await pool.query("SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'");
     if (existing.rows[0].n !== 0) throw new Error("Database is not empty. Setup stopped to protect your data. Use a fresh dedicated database.");

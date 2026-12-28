@@ -19,6 +19,8 @@ const env = { ...process.env, DATABASE_URL: target.toString(), NODE_ENV: "develo
 let server, code = 1; const tsx = path.resolve("node_modules/tsx/dist/cli.mjs"); let log = "";
 try {
   await control.query(`create database "${name}"`);
+  // Hosted servers often run on another clock than Dakar. The POS must not depend on it.
+  await control.query(`alter database "${name}" set timezone to 'Europe/Berlin'`);
   const setup = spawnSync(process.execPath, [tsx, "script/setup-local.ts"], { env, encoding: "utf8" });
   if (setup.status) throw Error("Setup failed\n" + setup.stdout + setup.stderr);
   server = spawn(process.execPath, [tsx, "server/index.ts"], { env, stdio: ["ignore", "pipe", "pipe"] });

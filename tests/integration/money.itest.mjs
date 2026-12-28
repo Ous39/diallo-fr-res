@@ -100,6 +100,16 @@ test("M-10 a product whose units cannot be converted exactly is refused with an 
   assert.equal(good.status, 201, JSON.stringify(good.data));
 });
 
+test("M-21 times are right and corrections work when the database server runs on another time zone", async () => {
+  assert.equal((await db.query("select setting from pg_db_role_setting, unnest(setconfig) setting where setdatabase=(select oid from pg_database where datname=current_database())")).rows[0].setting, "TimeZone=Europe/Berlin");
+  const p = await product(main), c = await customer(main, { creditLimit: 100000 });
+  const sale = await clerk.post("/api/sales", saleBody([line(p, 1)], 1000, { customerId: c.id }));
+  assert.equal(sale.status, 201, JSON.stringify(sale.data));
+  assert.ok(Math.abs(Date.now() - new Date(sale.data.createdAt)) < 60_000, "sale recorded at " + sale.data.createdAt);
+  const now = (await clerk.get("/api/sales/" + sale.data.id)).data;
+  assert.equal((await clerk.post(`/api/sales/${sale.data.id}/cancel`, { reason: "erreur", expectedUpdatedAt: now.updatedAt })).status, 200, "a new sale can be cancelled");
+});
+
 test("M-18 an order retry with a changed cart is refused instead of returning the old order", async () => {
   const p = await product(main), c = await customer(main), checkoutRequestId = uuid();
   const make = qty => clerk.post("/api/orders", { checkoutRequestId, customerId: c.id, items: [line(p, qty)] });

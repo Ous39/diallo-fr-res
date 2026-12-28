@@ -503,6 +503,7 @@ export async function registerRoutes(
     connectionString: process.env.DATABASE_URL,
     max: 5,
     connectionTimeoutMillis:5000,
+    options: "-c timezone=Africa/Dakar",
   });
 
   // Handle pool errors gracefully
