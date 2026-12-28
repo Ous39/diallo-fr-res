@@ -40,13 +40,6 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   Form,
   FormControl,
   FormField,
@@ -92,6 +85,9 @@ const userSchema = z.object({
   shopId: z.union([z.coerce.number(), z.literal("none"), z.literal("")]).optional(),
   phone: z.string().optional(),
 });
+
+// The device’s own list: it opens reliably on every phone and browser.
+const listClass = "flex h-11 w-full rounded-md border border-input bg-card px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
 
 type UserForm = z.infer<typeof userSchema>;
 
@@ -288,6 +284,8 @@ export default function UsersPage() {
       createMutation.mutate(data);
     }
   };
+
+  const canChooseAdmin = isBackDesk || !!accountLimits?.canCreateAdmins || editingUser?.role === "admin";
 
   const activeUsers = users.filter((u) => u.isActive);
   const adminCount = users.filter((u) => u.role === "admin" || u.role === "back_desk" || u.role === "developer").length;
@@ -588,7 +586,7 @@ export default function UsersPage() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>
-                      {t("Password")} {editingUser && "(leave blank to keep current)"}
+                      {t("Password")}
                     </FormLabel>
                     <FormControl>
                       <Input
@@ -610,7 +608,7 @@ export default function UsersPage() {
                     <FormLabel>{t("Phone (Optional)")}</FormLabel>
                     <FormControl>
                       <Input
-                        placeholder="+220 1234567"
+                        placeholder="+221 77 123 45 67"
                         data-testid="input-phone"
                         {...field}
                       />
@@ -625,22 +623,17 @@ export default function UsersPage() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>{t("Role")}</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger data-testid="select-role">
-                          <SelectValue placeholder={t("Select role")} />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {isBackDesk && <SelectItem value="back_desk">{t("Owner / System Controller")}</SelectItem>}
-                        {isBackDesk && <SelectItem value="developer">{t("Developer / UI Maintainer")}</SelectItem>}
-                        {(isBackDesk || accountLimits?.canCreateAdmins || editingUser?.role === "admin") && <SelectItem value="admin">{t("Administrator")}</SelectItem>}
-                        <SelectItem value="employee">{t("Employee")}</SelectItem>
-                      </SelectContent>
-                    </Select>
+                    <FormControl>
+                      <select data-testid="select-role" className={listClass} {...field}>
+                        {isBackDesk && <option value="back_desk">{t("Owner / System Controller")}</option>}
+                        {isBackDesk && <option value="developer">{t("Developer / UI Maintainer")}</option>}
+                        <option value="admin" disabled={!canChooseAdmin}>{t("Administrator")}{canChooseAdmin ? "" : ` (${t("owner’s permission needed")})`}</option>
+                        <option value="employee">{t("Employee")}</option>
+                      </select>
+                    </FormControl>
                     <FormMessage />
                     {!isBackDesk && !accountLimits?.canCreateAdmins && (
-                      <p className="text-xs text-muted-foreground">{t("Your account can create employee accounts only.")}</p>
+                      <p className="text-xs text-muted-foreground">{t("To allow administrators to create administrators, the owner opens Owner console › Owner settings.")}</p>
                     )}
                   </FormItem>
                 )}
@@ -651,21 +644,12 @@ export default function UsersPage() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>{t("Shop / Branch")}</FormLabel>
-                    <Select onValueChange={field.onChange} value={String(field.value || "none")}>
-                      <FormControl>
-                        <SelectTrigger data-testid="select-user-branch">
-                          <SelectValue placeholder={t("General / no branch")} />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="none">{t("General / no branch")}</SelectItem>
-                        {branches.map((branch) => (
-                          <SelectItem key={branch.id} value={String(branch.id)}>
-                            {branch.name} ({branch.code})
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <FormControl>
+                      <select data-testid="select-user-branch" className={listClass} {...field} value={String(field.value || "none")}>
+                        <option value="none">{t("General / no branch")}</option>
+                        {branches.map(branch => <option key={branch.id} value={String(branch.id)}>{branch.name} ({branch.code})</option>)}
+                      </select>
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}

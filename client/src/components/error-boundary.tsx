@@ -20,6 +20,9 @@ export class AppErrorBoundary extends React.Component<
   }
 
   render() {
+    if (this.state.hasError && /dynamically imported module|importing a module script/i.test(this.state.message ?? "")) {
+      return <ErrorState title={t("The application was updated")} description={t("Refresh the page to continue.")} />;
+    }
     if (this.state.hasError) {
       return (
         <ErrorState

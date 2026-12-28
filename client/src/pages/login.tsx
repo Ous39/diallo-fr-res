@@ -6,7 +6,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Eye, EyeOff, Loader2, ShieldCheck, ArrowLeft } from "lucide-react";
-import logo from "@/assets/diallo-logo.png";
+import { BrandLogo } from "@/components/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -182,11 +182,7 @@ export default function LoginPage() {
 
         <Card className="w-full max-w-md">
           <CardHeader className="text-center">
-            <img 
-              src={logo} 
-              alt="Diallo & Frères" 
-              className="mx-auto mb-4 h-20 w-20 rounded-xl object-cover"
-            />
+            <BrandLogo className="mx-auto mb-4 h-20 w-20 rounded-xl" />
             <CardTitle className="text-2xl">{t("Two-Factor Authentication")}</CardTitle>
             <CardDescription>
               {fr?"Entrez le code à 6 chiffres de votre application.":"Enter the 6-digit code from your authenticator app."}
@@ -256,11 +252,7 @@ export default function LoginPage() {
 
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <img 
-            src={logo} 
-            alt="Diallo & Frères" 
-            className="mx-auto mb-4 h-20 w-20 rounded-xl object-cover"
-          />
+          <BrandLogo className="mx-auto mb-4 h-20 w-20 rounded-xl" />
           <CardTitle className="text-2xl">{t("Bienvenue")}</CardTitle>
           <CardDescription>
             {fr?"Connexion à la caisse Diallo & Frères":"Sign in to Diallo & Frères POS"}

@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useSidebar } from "@/components/ui/sidebar";
 import { t, language } from "@/lib/language";
 import { Link, useLocation } from "wouter";
-import logo from "@/assets/diallo-logo.png";
+import { BrandLogo } from "@/components/brand-logo";
 import {
   LayoutDashboard,
   Package,
@@ -187,11 +187,7 @@ export function AppSidebar() {
     <Sidebar>
       <SidebarHeader className="border-b border-sidebar-border">
         <div className="flex items-center gap-3 px-2 py-3">
-          <img 
-            src={logo} 
-            alt="Diallo & Frères" 
-            className="h-10 w-10 rounded-lg object-cover"
-          />
+          <BrandLogo className="h-10 w-10 rounded-lg" />
           <div className="flex flex-col group-data-[collapsible=icon]:hidden">
             <span className="font-semibold text-base">{uiConfig?.sidebarTitle || "Diallo & Frères"}</span>
             <span className="text-xs text-muted-foreground">{t(uiConfig?.sidebarSubtitle || "Quincaillerie générale")}</span>

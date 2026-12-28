@@ -129,3 +129,33 @@ test("U-21 one tap sends the receipt link to the customer's WhatsApp", async () 
   assert.doesNotMatch(await view.page.$eval("[data-sidebar=sidebar]", el => el.innerText), /Rapports/, "a page the employee may not open is not in the menu");
   await view.close();
 });
+test("U-23 a logo chosen in Settings is used by the whole application, and the original one comes back", async () => {
+  const chief = await user("back_desk", shop), page = await visit();
+  const red = await page.page.evaluate(() => { const c = document.createElement("canvas"); c.width = 300; c.height = 150; const x = c.getContext("2d"); x.fillStyle = "#c80000"; x.fillRect(0, 0, 300, 150); return c.toDataURL("image/png"); });
+  assert.equal((await chief.post("/api/settings", { key: "business_logo", value: red })).status, 200);
+  await page.page.goto(base + "/login"); await page.page.waitForSelector("img[alt='Diallo & Frères']");
+  const pixel = src => page.page.evaluate(async src => {
+    const image = new Image(); image.src = src; await image.decode();
+    const c = document.createElement("canvas"); c.width = image.naturalWidth; c.height = image.naturalHeight; const x = c.getContext("2d"); x.drawImage(image, 0, 0);
+    return [c.width, c.height, x.getImageData(c.width / 2, c.height / 2, 1, 1).data.slice(0, 3).join()];
+  }, src);
+  const shown = await page.page.$eval("img[alt='Diallo & Frères']", el => el.src), tab = await page.page.$eval("link[rel=icon]", el => el.href), phone = await page.page.$eval("link[rel=apple-touch-icon]", el => el.href);
+  assert.deepEqual(await pixel(shown), [300, 150, "200,0,0"]); assert.deepEqual(await pixel(tab), [64, 64, "200,0,0"]); assert.deepEqual(await pixel(phone), [180, 180, "200,0,0"]);
+  const app = await page.page.evaluate(async () => (await fetch("/staff.webmanifest")).json());
+  for (const icon of app.icons) assert.deepEqual(await pixel(icon.src), [...icon.sizes.split("x").map(Number), "200,0,0"]);
+  await page.close();
+  const view = await visit(await user("employee", shop)); await view.open("/dashboard");
+  assert.match(await view.page.$eval("[data-sidebar=header] img", el => el.src), /\/brand\/logo\.png/); await view.close();
+  assert.equal((await chief.post("/api/settings", { key: "business_logo", value: "" })).status, 200);
+  assert.doesNotMatch(await (await fetch(base + "/staff.webmanifest")).text(), /\/brand\//); assert.equal((await fetch(base + "/brand/icon-192.png")).status, 200);
+});
+test("U-24 the role list shows every role and says why one cannot be chosen; the owner's choice is saved", async () => {
+  const boss = await user("admin", shop), chief = await user("back_desk", shop), person = await user("employee", shop);
+  let view = await visit(boss); await view.open("/users"); await view.page.click(`[data-testid=button-edit-${person.id}]`); await view.page.waitForSelector("select[data-testid=select-role]");
+  const options = () => view.page.$$eval("[data-testid=select-role] option", all => all.map(o => [o.value, o.disabled, o.textContent]));
+  assert.deepEqual((await options()).map(o => o.slice(0, 2)), [["admin", true], ["employee", false]]); assert.match((await options())[0][2], /autorisation du propriétaire/); await view.close();
+  view = await visit(chief); await view.open("/users"); await view.page.click(`[data-testid=button-edit-${person.id}]`); await view.page.waitForSelector("select[data-testid=select-role]");
+  assert.ok((await options()).every(o => !o[1])); await view.page.select("[data-testid=select-role]", "admin"); await view.page.click("[role=dialog] button[type=submit]");
+  await view.page.waitForSelector("[role=dialog]", { hidden: true });
+  assert.equal((await db.query("select role from users where id=$1", [person.id])).rows[0].role, "admin"); await view.close();
+});

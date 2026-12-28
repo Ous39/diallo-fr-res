@@ -1,3 +1,4 @@
+import { logoChanged } from "@/components/brand-logo";
 import { CorrectionSettings } from "@/components/correction-settings";
 import { ReceiptDesigner } from "@/components/receipt-designer";
 import { receiptStyle } from "@shared/receipt-content";
@@ -238,6 +239,7 @@ export default function SettingsPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/settings"] });
+      logoChanged();
       toast({ title: t("Receipt settings saved") });
     },
     onError: (error: any) => {
@@ -505,7 +507,7 @@ export default function SettingsPage() {
 
             <CardHeader>
               <CardTitle>{fr?"Reçus et factures":"Receipts and invoices"}</CardTitle>
-              <CardDescription>{fr?"Le logo apparaît sur les reçus, les PDF, la boutique et les bons partagés.":"Your logo appears on receipts, PDFs, the storefront and shared tickets."}</CardDescription>
+              <CardDescription>{fr?"Le logo apparaît dans toute l’application : connexion, menu, onglet, icône installée, boutique, reçus et PDF.":"Your logo appears across the whole system: sign-in, menu, browser tab, installed icon, shop, receipts and PDFs."}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-5 px-3 sm:px-6">
               <div className="grid gap-4 rounded-xl border bg-muted/30 p-4 sm:grid-cols-[96px_minmax(0,1fr)]">

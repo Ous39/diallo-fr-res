@@ -2,6 +2,7 @@ import { parsePolicy, policyKey, defaultPolicy } from "@shared/correction-window
 import { productDirectory, publicOrigin, productionIssues, usableSecret } from "./services/deployment";
 import { receiptStyle, saleDocumentTitle } from "@shared/receipt-content";
 import { whatsappNumber } from "@shared/receipt-sharing";
+import { brandImage, brandManifest, brandVersion, isBrandImage } from "./services/brand-icons";
 import { cleanLogo, logoData, receiptFormat } from "./services/receipt-brand";
 import { posterPage, posterSvg, publicShopUrl } from "./services/shop-poster";
 import { renderShopPosterPng } from "./services/receiptRenderer";
@@ -2887,6 +2888,20 @@ app.put("/api/sales/:id", requireAuth, async (req, res) => {
     if(value.startsWith('/objects/uploads/')&&isPublicImageName(value.slice('/objects/uploads/'.length))) return value;
     try {const url=new URL(value);return url.protocol==='https:'&&!url.username&&!url.password?url.href:null;} catch{return null;}
   }
+  // The logo chosen in Settings, for the whole application. Without one, the original logo.
+  const savedLogo = async () => { try { return (await storage.getSetting("business_logo"))?.value || undefined; } catch { return undefined; } };
+  app.get("/brand/:name", async (req, res) => {
+    const { name } = req.params;
+    if (!isBrandImage(name)) return res.sendStatus(404);
+    const value = await savedLogo(), image = brandImage(name, value);
+    if (!image) return res.sendStatus(404);
+    res.set({ "Cache-Control": "no-cache", ETag: `"${brandVersion(value) || "original"}-${name}"` }).type("png");
+    return req.fresh ? res.status(304).end() : res.send(image);
+  });
+  app.get(["/staff.webmanifest", "/shop.webmanifest"], async (req, res, next) => {
+    const manifest = brandManifest(req.path.startsWith("/staff") ? "staff" : "shop", await savedLogo());
+    return manifest ? res.set("Cache-Control", "no-cache").type("application/manifest+json").send(manifest) : next();
+  });
   app.get("/api/guest/config", async (_req,res)=>{
     if(!storefrontEnabled())return res.status(503).json({message:"Storefront disabled"});
     try {

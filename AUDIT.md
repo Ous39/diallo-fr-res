@@ -90,6 +90,9 @@ Severity: **Critical** = money, data or access at risk today. **High** = wrong r
 | U-20 | Improvement | `index.html`, `sw.js`, `install-app.tsx` | Staff had to type the address each time | The till and the shop can each be installed as an app, with an icon, on phones and computers. Without Internet a clear message appears. No sale, price or stock is stored on the device |
 | U-21 | Medium | `share-receipt.tsx` | Sending a receipt from a computer meant saving a picture, opening WhatsApp and attaching it | One button opens WhatsApp on the customer's number with the total and the private receipt link (valid 30 days). The file remains available |
 | U-22 | Low | `app-sidebar.tsx` | "Rapports" was shown to employees who are refused when they open it | Shown only with the permission |
+| U-23 | Improvement | `brand-icons.ts`, `brand-logo.tsx` | A logo chosen in Settings appeared only on receipts and in the shop | Also on sign-in, menu, start screen, browser tab and installed icon, at once after saving |
+| U-24 | Medium | `users.tsx:628` | An administrator saw only "Employé" in the role list, with no reason: it looked broken | The device's own list, with every role shown and the reason when one is not allowed |
+| R-08 | High | `main.tsx` | **Found on the live server.** A page open during an update could no longer open other pages ("Failed to fetch dynamically imported module") | The new version loads by itself, once; otherwise a clear message |
 
 ## 2. Checked and correct
 
