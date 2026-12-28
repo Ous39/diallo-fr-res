@@ -133,7 +133,7 @@ app.use((req, res, next) => {
   if (process.env.ENABLE_SEED_DATA === "true") {
     throw new Error("Demo seeding disabled for this client edition");
   }
-  app.get("/healthz", (_req, res) => res.json({status: "ok", release: "1.0.0-rc.15"}));
+  app.get("/healthz", (_req, res) => res.json({status: "ok", release: "1.0.0-rc.16"}));
   // Keep liveness cheap. Only the readiness endpoint touches the database.
   app.get("/readyz", async (_req,res)=>{
     res.set("Cache-Control","no-store");

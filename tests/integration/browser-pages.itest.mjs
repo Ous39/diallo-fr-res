@@ -1,0 +1,70 @@
+// Screens that were wrong before the audit. See AUDIT.md, IDs U-xx and M-20.
+import test, { after, before } from "node:test";
+import assert from "node:assert/strict";
+import puppeteer from "puppeteer";
+import { base, branch, customer, db, grant, PASSWORD, product, user } from "./harness.mjs";
+
+let browser, shop, admin, clerk;
+before(async () => {
+  shop = await branch(); admin = await user("admin", shop); clerk = await user("employee", shop); await product(shop);
+  browser = await puppeteer.launch({ headless: true, ...(process.env.PUPPETEER_EXECUTABLE_PATH ? { executablePath: process.env.PUPPETEER_EXECUTABLE_PATH } : {}), args: ["--disable-dev-shm-usage"] });
+});
+after(async () => { await browser?.close(); await db.end(); });
+async function visit(who) {
+  const context = await browser.createBrowserContext(), page = await context.newPage();
+  await page.setViewport({ width: 1366, height: 800 }); await page.goto(base + "/login");
+  if (who) await page.evaluate(() => localStorage.setItem("diallo-language", "fr"));
+  if (who) await page.evaluate((email, password) => fetch("/api/auth/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, password }) }), who.email, PASSWORD);
+  // Wait for the app's own requests only: the development server keeps other connections open.
+  const busy = new Set(); let last = Date.now();
+  const api = request => request.url().includes("/api/");
+  page.on("request", request => { if (api(request)) { busy.add(request); last = Date.now(); } });
+  for (const event of ["requestfinished", "requestfailed"]) page.on(event, request => { if (busy.delete(request)) last = Date.now(); });
+  const settle = async () => { for (let i = 0; i < 200; i++) { if (!busy.size && Date.now() - last > 500 && await page.$("#root h1, #root h2")) return; await new Promise(done => setTimeout(done, 50)); } };
+  const open = async path => { busy.clear(); last = Date.now(); await page.goto(base + path); await settle(); return page.evaluate(() => document.body.innerText); };
+  return { page, open, settle, close: () => context.close() };
+}
+
+test("U-01 a new device opens in French", async () => {
+  const view = await visit(); await view.page.waitForSelector("input[type=password]");
+  assert.equal(await view.page.$eval("html", el => el.lang), "fr"); assert.match(await view.page.evaluate(() => document.body.innerText), /Mot de passe/i); await view.close();
+});
+test("U-07 staff do not see buttons the server would refuse; they appear with the permission", async () => {
+  let view = await visit(clerk);
+  assert.doesNotMatch(await view.open("/expenses"), /Ajouter une dépense/); assert.doesNotMatch(await view.open("/debtors"), /\nEncaisser\n/);
+  assert.equal(await view.page.$$eval("[data-testid^=button-page-action]", all => all.length), 0);
+  await view.close();
+  const chief = await user("employee", shop); await grant(await user("back_desk", shop), chief.id, ["expenses.create"]);
+  view = await visit(chief); assert.match(await view.open("/expenses"), /Ajouter une dépense/); await view.close();
+});
+test("U-08, U-09, U-13 no dead button, no page of another business, a clear message for a missing customer", async () => {
+  const view = await visit(admin);
+  assert.doesNotMatch(await view.open("/currency"), /Actualiser les taux/);
+  assert.doesNotMatch(await view.open("/public"), /Branding|Web Design|Jallow/i);
+  assert.match(await view.open("/customers/99999999/edit"), /introuvable/i);
+  await view.close();
+});
+test("M-20 a manual debt can be recorded for a customer who owes nothing yet", async () => {
+  const c = await customer(shop, { name: "Nouveau Débiteur" }), view = await visit(admin);
+  await view.page.evaluate(id => localStorage.setItem("activeShopId", String(id)), shop); await view.open("/debtors");
+  await view.page.evaluate(() => [...document.querySelectorAll("button")].find(b => /Créance manuelle/.test(b.textContent)).click());
+  await view.page.waitForSelector("[role=dialog] [role=combobox]"); await view.settle();
+  await view.page.click("[role=dialog] [role=combobox]"); await view.page.waitForSelector("[role=option]");
+  assert.ok((await view.page.$$eval("[role=option]", all => all.map(o => o.textContent))).some(text => text.includes(c.name)));
+  await view.close();
+});
+test("U-11 every visible button on the main pages has a name", async () => {
+  const view = await visit(admin), unnamed = [];
+  for (const path of ["/dashboard", "/sales/new", "/sales", "/orders", "/products", "/products/new", "/inventory", "/warehouse", "/suppliers", "/customers", "/payments", "/expenses", "/settlements", "/debtors", "/creditors", "/currency", "/notifications", "/profile", "/settings", "/help", "/users"]) {
+    await view.open(path);
+    unnamed.push(...(await view.page.$$eval("button,a[href],[role=combobox]", (all, at) => all.filter(el => el.checkVisibility() && !(el.innerText.trim() || el.getAttribute("aria-label") || el.getAttribute("aria-labelledby") || el.title || el.querySelector("img[alt]:not([alt=''])") || el.labels?.length || el.querySelector(".sr-only"))).map(el => at + " " + el.outerHTML.slice(0, 120)), path)));
+  }
+  assert.deepEqual(unnamed, []); await view.close();
+});
+test("R-06, S-25 long lists are compressed and the session cookie belongs to this POS", async () => {
+  const response = await fetch(base + "/api/auth/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: admin.email, password: PASSWORD }) });
+  const cookie = response.headers.getSetCookie()[0]; assert.match(cookie, /^diallo\.sid=.*HttpOnly/i);
+  for (let i = 0; i < 12; i++) await product(shop);
+  const list = await fetch(base + "/api/products", { headers: { cookie: cookie.split(";")[0], "accept-encoding": "gzip" } });
+  assert.equal(list.headers.get("content-encoding"), "gzip"); assert.ok((await list.json()).length > 10);
+});

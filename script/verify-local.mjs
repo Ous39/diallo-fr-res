@@ -10,7 +10,7 @@ async function verify(path, check) {
     console.log('PASS',path);
   } catch (e) { failures++; console.error('FAIL',path,e.message); }
 }
-await verify('/healthz',(r,b)=>r.ok&&JSON.parse(b).release==='1.0.0-rc.15');
+await verify('/healthz',(r,b)=>r.ok&&JSON.parse(b).release==='1.0.0-rc.16');
 await verify('/readyz',(r,b)=>r.ok&&JSON.parse(b).status==='ready'&&r.headers.get('cache-control')==='no-store');
 await verify('/',(r,b)=>r.ok&&b.includes('<html')&&r.headers.get('permissions-policy')?.includes('camera=(self)'));
 for(const path of ['/api/products','/api/orders','/api/sales','/api/payments','/api/transaction-windows','/api/settlements/advanced']) await verify(path,r=>r.status===401||r.status===403);
