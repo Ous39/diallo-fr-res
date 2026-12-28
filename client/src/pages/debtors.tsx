@@ -756,7 +756,7 @@ export default function DebtorsPage() {
           {t("Filtres")}{statusFilter!=="all" || sortBy!=="highest"?" •":""}
         </button>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-full sm:w-[200px]">
+          <SelectTrigger aria-label={t("Statut")} className="w-full sm:w-[200px]">
             <Filter className="mr-2 h-4 w-4" />
             <SelectValue placeholder={t("Statut")} />
           </SelectTrigger>
@@ -772,7 +772,7 @@ export default function DebtorsPage() {
           value={sortBy}
           onValueChange={(value: "highest" | "lowest" | "name") => setSortBy(value)}
         >
-          <SelectTrigger className="w-full sm:w-[200px]">
+          <SelectTrigger aria-label={t("Trier par")} className="w-full sm:w-[200px]">
             <SelectValue placeholder={t("Trier par")} />
           </SelectTrigger>
           <SelectContent>

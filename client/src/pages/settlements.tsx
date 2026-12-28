@@ -1206,7 +1206,7 @@ export default function SettlementsPage() {
                     setShowReconciliation(false);
                   }}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger aria-label={t("All Users")}>
                     <SelectValue placeholder={t("All Users")} />
                   </SelectTrigger>
                   <SelectContent>
@@ -1234,7 +1234,7 @@ export default function SettlementsPage() {
                     handleBranchChange(value);
                   }}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger aria-label={t("All Branches")}>
                     <SelectValue placeholder={t("All Branches")} />
                   </SelectTrigger>
                   <SelectContent>
@@ -1280,7 +1280,7 @@ export default function SettlementsPage() {
             <div className="min-w-0">
               <label className="text-sm font-medium mb-2 block">{t("Export Format")}</label>
               <Select value={exportFormat} onValueChange={(value: "csv" | "pdf") => setExportFormat(value)}>
-                <SelectTrigger>
+                <SelectTrigger aria-label={t("Select format")}>
                   <SelectValue placeholder={t("Select format")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -1398,7 +1398,7 @@ export default function SettlementsPage() {
             <div className="space-y-2">
               <Label>{t("Settlement type")}</Label>
               <Select value={settlementType} onValueChange={(value: SettlementType) => applySettlementPreset(value)}>
-                <SelectTrigger>
+                <SelectTrigger aria-label={t("Settlement type")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -2426,7 +2426,7 @@ export default function SettlementsPage() {
                     value={filterType}
                     onValueChange={(value: "all" | "sale" | "payment" | "expense") => setFilterType(value)}
                   >
-                    <SelectTrigger className="w-[140px]">
+                    <SelectTrigger aria-label={t("Filter by type")} className="w-[140px]">
                       <Filter className="h-4 w-4 mr-2" />
                       <SelectValue placeholder={t("Filter by type")} />
                     </SelectTrigger>

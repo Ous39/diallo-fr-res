@@ -1,3 +1,4 @@
+import { confirmAction } from "@/lib/confirm-action";
 import { t } from "@/lib/language";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -464,7 +465,7 @@ export default function CustomPagesPage() {
                     <TableCell>{page.sortOrder}</TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-2">
-                        <Button
+                        <Button aria-label={t("Open page")}
                           size="icon"
                           variant="ghost"
                           onClick={() => window.open(`/page/${page.slug}`, "_blank")}
@@ -472,7 +473,7 @@ export default function CustomPagesPage() {
                         >
                           <ExternalLink className="h-4 w-4" />
                         </Button>
-                        <Button
+                        <Button aria-label={t("Edit")}
                           size="icon"
                           variant="ghost"
                           onClick={() => handleEdit(page)}
@@ -480,10 +481,10 @@ export default function CustomPagesPage() {
                         >
                           <Edit className="h-4 w-4" />
                         </Button>
-                        <Button
+                        <Button aria-label={t("Delete")}
                           size="icon"
                           variant="ghost"
-                          onClick={() => deleteMutation.mutate(page.id)}
+                          onClick={async () => { if (await confirmAction(t("Supprimer cette page ?"), page.title, t("Supprimer"))) deleteMutation.mutate(page.id); }}
                           disabled={deleteMutation.isPending}
                           data-testid={`button-delete-${page.id}`}
                         >

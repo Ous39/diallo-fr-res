@@ -125,7 +125,7 @@ export default function CustomersPage() {
           />
         </div>
         <Select value={typeFilter} onValueChange={setTypeFilter}>
-          <SelectTrigger className="w-full sm:w-[180px]" data-testid="select-type-filter">
+          <SelectTrigger aria-label={t("Type de client")} className="w-full sm:w-[180px]" data-testid="select-type-filter">
             <Filter className="h-4 w-4 mr-2" />
             <SelectValue placeholder={t("Type de client")} />
           </SelectTrigger>

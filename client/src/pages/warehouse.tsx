@@ -637,7 +637,7 @@ export default function WarehousePage() {
                 {t("Filtres")}{[filterProductId!=="all",filterType!=="all",dateFrom,dateTo].some(Boolean)?" •":""}
               </button>
               <Select value={filterProductId} onValueChange={setFilterProductId}>
-                <SelectTrigger className="w-full" data-testid="select-filter-product">
+                <SelectTrigger aria-label={t("Filtrer par produit")} className="w-full" data-testid="select-filter-product">
                   <SelectValue placeholder={t("Filtrer par produit")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -651,7 +651,7 @@ export default function WarehousePage() {
               </Select>
 
               <Select value={filterType} onValueChange={setFilterType}>
-                <SelectTrigger className="w-full" data-testid="select-filter-type">
+                <SelectTrigger aria-label={t("Filtrer par type")} className="w-full" data-testid="select-filter-type">
                   <SelectValue placeholder={t("Filtrer par type")} />
                 </SelectTrigger>
                 <SelectContent>

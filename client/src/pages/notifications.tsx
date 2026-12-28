@@ -377,6 +377,7 @@ export default function NotificationsPage() {
                 <CardContent className="p-3 sm:p-5">
                   <div className="flex items-start gap-2 sm:gap-4">
                     <Checkbox
+                      aria-label={`${t("Select")} : ${serverText(notification.title)}`}
                       className="mt-1"
                       checked={selectedIds.has(notification.id)}
                       onCheckedChange={(checked) =>
@@ -488,7 +489,7 @@ export default function NotificationsPage() {
                     setCurrentPage(1);
                   }}
                 >
-                  <SelectTrigger className="w-[100px]">
+                  <SelectTrigger aria-label={t("Rows per page")} className="w-[100px]">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

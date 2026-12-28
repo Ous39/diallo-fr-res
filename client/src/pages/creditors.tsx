@@ -438,7 +438,7 @@ export default function CreditorsPage() {
         </div>
 
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-full sm:w-[200px]" data-testid="select-status-filter">
+          <SelectTrigger aria-label={t("Statut")} className="w-full sm:w-[200px]" data-testid="select-status-filter">
             <Filter className="mr-2 h-4 w-4" />
             <SelectValue placeholder={t("Statut")} />
           </SelectTrigger>
@@ -454,7 +454,7 @@ export default function CreditorsPage() {
           value={sortBy}
           onValueChange={(value: "highest" | "lowest" | "name") => setSortBy(value)}
         >
-          <SelectTrigger className="w-full sm:w-[200px]" data-testid="select-sort-creditors">
+          <SelectTrigger aria-label={t("Trier par")} className="w-full sm:w-[200px]" data-testid="select-sort-creditors">
             <ArrowRightLeft className="mr-2 h-4 w-4" />
             <SelectValue placeholder={t("Trier par")} />
           </SelectTrigger>

@@ -1,3 +1,4 @@
+import { confirmAction } from "@/lib/confirm-action";
 import { t } from "@/lib/language";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -419,7 +420,7 @@ export default function AppointmentsPage() {
 
       <div className="flex items-center gap-4">
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-[180px]" data-testid="select-status-filter">
+          <SelectTrigger aria-label={t("Filter by status")} className="w-[180px]" data-testid="select-status-filter">
             <SelectValue placeholder={t("Filter by status")} />
           </SelectTrigger>
           <SelectContent>
@@ -488,7 +489,7 @@ export default function AppointmentsPage() {
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
-                          <Button
+                          <Button aria-label={t("Edit")}
                             size="icon"
                             variant="ghost"
                             onClick={() => handleEdit(appointment)}
@@ -496,10 +497,10 @@ export default function AppointmentsPage() {
                           >
                             <Edit className="h-4 w-4" />
                           </Button>
-                          <Button
+                          <Button aria-label={t("Delete")}
                             size="icon"
                             variant="ghost"
-                            onClick={() => deleteMutation.mutate(appointment.id)}
+                            onClick={async () => { if (await confirmAction(t("Supprimer ce rendez-vous ?"), appointment.title, t("Supprimer"))) deleteMutation.mutate(appointment.id); }}
                             disabled={deleteMutation.isPending}
                             data-testid={`button-delete-${appointment.id}`}
                           >

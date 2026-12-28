@@ -1181,7 +1181,7 @@ export default function BackDeskConsolePage() {
                         <div className="flex items-center gap-1 text-xs text-muted-foreground mb-2">
                           <TableProperties className="h-3 w-3" />
                           <span>{t("Editable tables:")} {totalTables}</span>
-                          <Button
+                          <Button aria-label={t("Details")}
                             variant="ghost"
                             size="sm"
                             className="h-5 w-5 p-0 ml-1"
@@ -1282,7 +1282,7 @@ export default function BackDeskConsolePage() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Select value={selectedTable} onValueChange={setSelectedTable}>
-                    <SelectTrigger className="w-full min-w-[12rem] sm:w-[240px]">
+                    <SelectTrigger aria-label={t("Choose table")} className="w-full min-w-[12rem] sm:w-[240px]">
                       <SelectValue placeholder={t("Choose table")} />
                     </SelectTrigger>
                     <SelectContent>
@@ -1293,7 +1293,7 @@ export default function BackDeskConsolePage() {
                       ))}
                     </SelectContent>
                   </Select>
-                  <Button variant="outline" size="sm" onClick={handleExportRecords} disabled={!tableData?.records.length}>
+                  <Button aria-label={t("Export")} variant="outline" size="sm" onClick={handleExportRecords} disabled={!tableData?.records.length}>
                     <Download className="h-4 w-4" />
                   </Button>
                 </div>
@@ -1335,7 +1335,7 @@ export default function BackDeskConsolePage() {
                           {Object.keys(savedTemplates).map(name => (
                             <DropdownMenuItem key={name} className="flex justify-between">
                               <span onClick={() => loadTemplate(name)}>{name}</span>
-                              <Button
+                              <Button aria-label={t("Remove")}
                                 variant="ghost"
                                 size="sm"
                                 className="h-5 w-5 p-0"
@@ -1386,7 +1386,7 @@ export default function BackDeskConsolePage() {
                     />
                   </div>
                   <Select value={String(pageSize)} onValueChange={(v) => { setPageSize(Number(v)); setCurrentPage(1); }}>
-                    <SelectTrigger className="w-[110px]">
+                    <SelectTrigger aria-label={t("Rows per page")} className="w-[110px]">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -1459,13 +1459,13 @@ export default function BackDeskConsolePage() {
                               <div className="flex flex-wrap gap-2">
                                 <Tooltip>
                                   <TooltipTrigger asChild>
-                                    <Button size="sm" variant="outline" onClick={() => setViewingRecord(record)}>
+                                    <Button aria-label={t("View")} size="sm" variant="outline" onClick={() => setViewingRecord(record)}>
                                       <Eye className="h-4 w-4" />
                                     </Button>
                                   </TooltipTrigger>
                                   <TooltipContent>{t("View full record")}</TooltipContent>
                                 </Tooltip>
-                                <Button size="sm" variant="outline" onClick={() => {
+                                <Button aria-label={t("Edit")} size="sm" variant="outline" onClick={() => {
                                   setEditingId(recordId);
                                   setComplaint("");
                                   setEditorText(JSON.stringify(record, null, 2));
@@ -1474,13 +1474,13 @@ export default function BackDeskConsolePage() {
                                   <Pencil className="h-4 w-4" />
                                 </Button>
                                 {!tableData?.readOnly && (
-                                  <Button size="sm" variant="destructive" onClick={() => handleDeleteClick(selectedTable, recordId)}>
+                                  <Button aria-label={t("Delete")} size="sm" variant="destructive" onClick={() => handleDeleteClick(selectedTable, recordId)}>
                                     <Trash2 className="h-4 w-4" />
                                   </Button>
                                 )}
                                 <Tooltip>
                                   <TooltipTrigger asChild>
-                                    <Button size="sm" variant="ghost" onClick={() => {
+                                    <Button aria-label={t("Copy")} size="sm" variant="ghost" onClick={() => {
                                       setEditingId(null);
                                       setEditorText(JSON.stringify(record, null, 2));
                                       setComplaint("Copy for correction");
@@ -1511,11 +1511,11 @@ export default function BackDeskConsolePage() {
                   <div className="text-sm text-muted-foreground">{t("Showing")}{((currentPage-1)*pageSize)+1} to {Math.min(currentPage*pageSize, filteredRecords.length)} of {filteredRecords.length}
                   </div>
                   <div className="flex gap-1">
-                    <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.max(1, p-1))} disabled={currentPage === 1}>
+                    <Button aria-label={t("Previous")} variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.max(1, p-1))} disabled={currentPage === 1}>
                       <ChevronLeft className="h-4 w-4" />
                     </Button>
                     <span className="px-2 py-1 text-sm">{t("Page")} {currentPage} of {totalPages}</span>
-                    <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.min(totalPages, p+1))} disabled={currentPage === totalPages}>
+                    <Button aria-label={t("Next")} variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.min(totalPages, p+1))} disabled={currentPage === totalPages}>
                       <ChevronRight className="h-4 w-4" />
                     </Button>
                   </div>
@@ -1655,7 +1655,7 @@ export default function BackDeskConsolePage() {
                     className="pl-8"
                   />
                 </div>
-                <Button variant="outline" size="sm" onClick={handleExportCorrections}>
+                <Button aria-label={t("Export")} variant="outline" size="sm" onClick={handleExportCorrections}>
                   <Download className="h-4 w-4" />
                 </Button>
               </div>
@@ -1804,7 +1804,7 @@ export default function BackDeskConsolePage() {
                 <div className="text-sm text-muted-foreground">{t("Showing")}{paginatedCorrections.length} of {filteredCorrections.length} {t("entries")}
                 </div>
                 <div className="flex gap-1">
-                  <Button
+                  <Button aria-label={t("Previous")}
                     variant="outline"
                     size="sm"
                     onClick={() => setCorrectionPage((p) => Math.max(1, p - 1))}
@@ -1815,7 +1815,7 @@ export default function BackDeskConsolePage() {
                   <span className="px-2 py-1 text-sm">
                     {t("Page")} {correctionPage} of {totalCorrectionPages}
                   </span>
-                  <Button
+                  <Button aria-label={t("Next")}
                     variant="outline"
                     size="sm"
                     onClick={() => setCorrectionPage((p) => Math.min(totalCorrectionPages, p + 1))}
@@ -1831,7 +1831,7 @@ export default function BackDeskConsolePage() {
                     setCorrectionPage(1);
                   }}
                 >
-                  <SelectTrigger className="w-[110px]">
+                  <SelectTrigger aria-label={t("Rows per page")} className="w-[110px]">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

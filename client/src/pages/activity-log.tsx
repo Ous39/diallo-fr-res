@@ -236,7 +236,7 @@ export default function ActivityLogPage() {
             />
           </div>
           <Select value={entityFilter} onValueChange={setEntityFilter}>
-            <SelectTrigger className="w-full sm:w-[180px]">
+            <SelectTrigger aria-label={t("Filter by type")} className="w-full sm:w-[180px]">
               <SelectValue placeholder={t("Filter by type")} />
             </SelectTrigger>
             <SelectContent>
@@ -401,7 +401,7 @@ export default function ActivityLogPage() {
                       setCurrentPage(1);
                     }}
                   >
-                    <SelectTrigger className="w-[100px]">
+                    <SelectTrigger aria-label={t("Rows per page")} className="w-[100px]">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>

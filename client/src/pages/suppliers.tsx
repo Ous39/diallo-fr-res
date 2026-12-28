@@ -389,7 +389,7 @@ export default function SuppliersPage() {
 
                     {canManageSuppliers && (
                       <div className="mt-4 pt-4 border-t flex justify-end gap-1">
-                        <Button
+                        <Button aria-label={t("Edit")}
                           variant="ghost"
                           size="icon"
                           onClick={() => openDialog(supplier)}
@@ -397,7 +397,7 @@ export default function SuppliersPage() {
                         >
                           <Edit className="h-4 w-4" />
                         </Button>
-                        <Button
+                        <Button aria-label={t("Delete")}
                           variant="ghost"
                           size="icon"
                           className="text-destructive hover:text-destructive"
@@ -563,7 +563,7 @@ export default function SuppliersPage() {
                         return product ? (
                           <Badge key={productId} variant="secondary" className="gap-1">
                             {product.name}
-                            <button
+                            <button aria-label={t("Remove")}
                               type="button"
                               onClick={() => toggleProduct(productId)}
                               className="ml-1 hover:text-destructive"

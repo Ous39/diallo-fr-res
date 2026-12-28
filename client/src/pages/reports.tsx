@@ -513,7 +513,7 @@ function ReportContent() {
           <div className="flex flex-wrap items-center gap-2">
             <BackDeskModuleTools moduleKey="reports" moduleLabel="Reports" tables={['sales', 'payments', 'expenses', 'orders', 'activity_logs']} />
             <Select value={periodPreset} onValueChange={handlePeriodPresetChange}>
-              <SelectTrigger className="w-full sm:w-[220px]">
+              <SelectTrigger aria-label={t("Période")} className="w-full sm:w-[220px]">
                 <Calendar className="h-4 w-4 mr-2" />
                 <SelectValue placeholder={t("Période")} />
               </SelectTrigger>

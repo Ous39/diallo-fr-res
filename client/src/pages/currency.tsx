@@ -149,7 +149,7 @@ export default function CurrencyPage() {
               <div className="space-y-2">
                 <label className="text-sm font-medium">{t("From Currency")}</label>
                 <Select value={fromCurrency} onValueChange={setFromCurrency}>
-                  <SelectTrigger data-testid="select-currency">
+                  <SelectTrigger aria-label={t("Currency")} data-testid="select-currency">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -243,7 +243,7 @@ export default function CurrencyPage() {
                               autoFocus
                             />
                             <span className="text-sm text-muted-foreground">XOF</span>
-                            <Button
+                            <Button aria-label={t("Save")}
                               size="icon"
                               variant="ghost"
                               onClick={() => handleSaveRate(currency.code)}
@@ -252,7 +252,7 @@ export default function CurrencyPage() {
                             >
                               <Check className="h-4 w-4 text-green-600" />
                             </Button>
-                            <Button
+                            <Button aria-label={t("Cancel")}
                               size="icon"
                               variant="ghost"
                               onClick={handleCancelEdit}
@@ -273,7 +273,7 @@ export default function CurrencyPage() {
                                 <p className="text-muted-foreground">{t("No rate")}</p>
                               )}
                             </div>
-                            <Button
+                            <Button aria-label={t("Edit")}
                               size="icon"
                               variant="ghost"
                               onClick={() => handleEditClick(currency.code, rate)}

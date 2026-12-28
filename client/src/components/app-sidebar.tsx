@@ -217,7 +217,7 @@ export function AppSidebar() {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild className="w-full justify-start gap-3 h-auto py-3">
-              <Link href="/profile" onClick={close} data-testid="nav-profile">
+              <Link href="/profile" aria-label={t("Profile")} onClick={close} data-testid="nav-profile">
                 <Avatar className="h-8 w-8">
                   <AvatarFallback className="bg-primary/10 text-primary text-sm font-medium">
                     {user?.firstName?.[0]}{user?.lastName?.[0]}

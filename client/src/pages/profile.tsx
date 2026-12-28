@@ -466,7 +466,7 @@ export default function ProfilePage() {
                           data-testid="input-current-password"
                           placeholder={t("Enter your current password")}
                         />
-                        <Button
+                        <Button aria-label={t("Show or hide password")}
                           type="button"
                           variant="ghost"
                           size="icon"
@@ -495,7 +495,7 @@ export default function ProfilePage() {
                           data-testid="input-new-password"
                           placeholder={t("Enter your new password")}
                         />
-                        <Button
+                        <Button aria-label={t("Show or hide password")}
                           type="button"
                           variant="ghost"
                           size="icon"
@@ -525,7 +525,7 @@ export default function ProfilePage() {
                           data-testid="input-confirm-password"
                           placeholder={t("Confirm your new password")}
                         />
-                        <Button
+                        <Button aria-label={t("Show or hide password")}
                           type="button"
                           variant="ghost"
                           size="icon"

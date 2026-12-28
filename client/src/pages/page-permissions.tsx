@@ -352,7 +352,7 @@ export default function PagePermissionsPage() {
                 />
               </div>
               <Select value={branchFilter} onValueChange={setBranchFilter}>
-                <SelectTrigger className="w-full md:w-[220px]">
+                <SelectTrigger aria-label={t("Filter by branch")} className="w-full md:w-[220px]">
                   <Filter className="mr-2 h-4 w-4" />
                   <SelectValue placeholder={t("Filter by branch")} />
                 </SelectTrigger>

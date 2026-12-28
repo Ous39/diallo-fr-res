@@ -697,7 +697,7 @@ export default function FollowUpsPage() {
             </div>
 
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-full sm:w-[180px]" data-testid="select-status-filter">
+              <SelectTrigger aria-label={t("Filter by status")} className="w-full sm:w-[180px]" data-testid="select-status-filter">
                 <SelectValue placeholder={t("Filter by status")} />
               </SelectTrigger>
               <SelectContent>
