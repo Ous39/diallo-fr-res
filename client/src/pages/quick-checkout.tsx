@@ -17,7 +17,7 @@ export default function QuickCheckout({ orderMode = false }: { orderMode?: boole
     return () => window.removeEventListener("active-shop-changed", change);
   }, []);
   if (access.isChecking || payment.isChecking || discount.isChecking) return <p>{t("Vérification des autorisations…")}</p>;
-  if (!access.canAccess) return <p>{t("Vous n’avez pas l’autorisation de créer une vente.")}</p>;
+  if (!access.canAccess) return <p>{t("Vous n’avez pas encore l’autorisation de vendre. Demandez-la à un administrateur.")}</p>;
   // A different branch or kind of document is a different checkout: nothing may carry over.
   return <Checkout key={`${orderMode}:${scope}`} orderMode={orderMode} scope={scope} userId={user!.id}
     canPay={payment.canAccess} canDiscount={discount.canAccess} />;

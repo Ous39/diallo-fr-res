@@ -89,6 +89,8 @@ export function ShareReceiptDialog({target,onClose}:{target:ReceiptTarget;onClos
   const native=file&&draft&&!manual?attachmentPayload(file,draft.number,draft.text):null;
   const direct=!!draft?.cloud && !!whatsappNumber(phone) && !result;
   const url=draft&&whatsappUrl(phone,draft.text);
+  // The message carries a private link to the receipt, so nothing has to be saved and attached by hand.
+  const linked=!!draft&&!draft.cloud&&draft.mode==="link";
   const retryButton=<Button variant="outline" onClick={()=>setRetry(n=>n+1)}>{tr("Réessayer","Retry")}</Button>;
   async function send(){
     if(sending||!file)return;
@@ -116,6 +118,18 @@ export function ShareReceiptDialog({target,onClose}:{target:ReceiptTarget;onClos
         <DialogDescription className="[overflow-wrap:anywhere]">{draft?.number || (target.kind==="orders"?tr("Commande","Order"):tr("Vente","Sale"))}</DialogDescription>
       </DialogHeader>
       {error?<div role="alert" className="space-y-3"><p>{error}</p>{retryButton}</div>:!draft?<p role="status">{tr("Chargement…","Loading…")}</p>:<>
+        {linked&&<div className="grid gap-3">
+          <label className="grid gap-1 text-sm font-medium">
+            {tr("Numéro WhatsApp du client","Customer’s WhatsApp number")}
+            <Input type="tel" inputMode="tel" value={phone} maxLength={28} placeholder={tr("Choisir dans WhatsApp","Choose in WhatsApp")} aria-invalid={!url} onChange={e=>setPhone(e.target.value)}/>
+            {!url&&<span className="text-destructive">{tr("Vérifiez le numéro.","Check the number.")}</span>}
+          </label>
+          {url&&<Button className="min-h-11 bg-emerald-700 text-white hover:bg-emerald-800" asChild>
+            <a href={url} target="_blank" rel="noopener noreferrer" data-testid="receipt-whatsapp"><FaWhatsapp/>{tr("Envoyer sur WhatsApp","Send on WhatsApp")}</a>
+          </Button>}
+          <p className="text-sm text-muted-foreground">{tr("Le client reçoit le total et un lien pour ouvrir son reçu.","The customer gets the total and a link that opens the receipt.")}</p>
+          <p className="border-t pt-3 text-sm font-medium">{tr("Ou envoyer le fichier","Or send the file")}</p>
+        </div>}
         <div className="flex items-center gap-2 p-3 bg-muted/60 rounded-lg border">
           <Paperclip size={18} className="shrink-0"/>
           <div className="min-w-0 flex-1 text-sm">
@@ -128,7 +142,7 @@ export function ShareReceiptDialog({target,onClose}:{target:ReceiptTarget;onClos
           </select>
         </div>
         {failed?<div className="space-y-2" role="alert"><p>{tr("Réessayez ou choisissez un autre format.","Retry or choose another format.")}</p>{retryButton}</div>:<>
-          {(draft.cloud||(!native&&file))&&<label className="grid gap-1 text-sm font-medium">
+          {(draft.cloud||(!native&&file&&!linked))&&<label className="grid gap-1 text-sm font-medium">
             {tr("Numéro WhatsApp","WhatsApp number")}
             <Input type="tel" inputMode="tel" value={phone} maxLength={28} disabled={sending||!!result}
               placeholder={tr("Choisir dans WhatsApp","Choose in WhatsApp")} aria-invalid={!url} onChange={e=>setPhone(e.target.value)}/>
@@ -141,14 +155,14 @@ export function ShareReceiptDialog({target,onClose}:{target:ReceiptTarget;onClos
             ?tr("Choisissez WhatsApp et le destinataire. Le reçu est joint.","Choose WhatsApp and the recipient. The receipt is attached.")+(draft.phone&&whatsappNumber(draft.phone)?" "+draft.phone:"")
             :tr("Enregistrez le reçu puis joignez-le dans WhatsApp avec le trombone.","Save the receipt, then use the WhatsApp paperclip to attach it.")}</p>}
           <div className="flex gap-2">
-            <Button className="flex-1 min-w-0 min-h-11 px-2 whitespace-normal bg-emerald-700 text-white hover:bg-emerald-800"
+            <Button variant={linked?"outline":"default"} className={"flex-1 min-w-0 min-h-11 px-2 whitespace-normal"+(linked?"":" bg-emerald-700 text-white hover:bg-emerald-800")}
               disabled={sending||!file||(!url&&!!draft.cloud)} data-testid={"receipt-"+ext} onClick={send}>
               {direct||native?<FaWhatsapp/>:<Download/>}
               {sending?tr("En cours…","Sharing…"):direct?tr("Envoyer sur WhatsApp","Send via WhatsApp"):native?tr("Partager le fichier","Share attachment"):tr("Enregistrer","Save receipt")}
             </Button>
             {file&&(direct||native)&&<Button variant="outline" size="icon" disabled={sending} className="w-11 h-11" aria-label={tr("Télécharger","Download")+" "+ext.toUpperCase()} onClick={()=>{saveAttachment(file);setSaved(true);}}><Download/></Button>}
           </div>
-          {saved&&file&&url&&<Button variant="outline" className="min-h-11 whitespace-normal" asChild>
+          {saved&&file&&url&&!linked&&<Button variant="outline" className="min-h-11 whitespace-normal" asChild>
             <a href={url} target="_blank" rel="noopener noreferrer" data-testid="receipt-whatsapp">
               <FaWhatsapp/>{tr("Joindre dans WhatsApp","Attach in WhatsApp")}
             </a>

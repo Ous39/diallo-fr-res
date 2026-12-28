@@ -101,3 +101,31 @@ test("U-19 the reports title keeps its place beside the buttons", async () => {
   assert.ok(await view.page.$eval(".page-header p", el => el.clientWidth >= 200), "description readable");
   await view.close();
 });
+test("U-20 staff and customers each get their own installable app", async () => {
+  const view = await visit();
+  for (const [path, start] of [["/login", "/login"], ["/shop", "/shop"]]) {
+    await view.page.goto(base + path);
+    const app = await view.page.evaluate(async () => (await fetch(document.querySelector("link[rel=manifest]").href)).json());
+    assert.equal(app.start_url, start); assert.equal(app.display, "standalone");
+    for (const icon of app.icons) {
+      const size = await view.page.evaluate(async src => { const image = new Image(); image.src = src; await image.decode(); return image.naturalWidth + "x" + image.naturalHeight; }, icon.src);
+      assert.equal(size, icon.sizes);
+    }
+  }
+  await view.page.goto(base + "/login"); await view.page.waitForSelector("[data-testid=button-install-app]"); await view.page.click("[data-testid=button-install-app]");
+  if (await view.page.$("[role=dialog]")) assert.match(await view.page.$eval("[role=dialog]", el => el.innerText), /Safari|Chrome/);
+  await view.close();
+});
+test("U-21 one tap sends the receipt link to the customer's WhatsApp", async () => {
+  const seller = await user("employee", shop), chief = await user("back_desk", shop); await grant(chief, seller.id, ["sales.create", "payments.create"]);
+  const p = await product(shop), c = await customer(shop, { name: "Client WhatsApp", phone: "771234567", creditLimit: 5000 });
+  const sale = (await seller.post("/api/sales", saleBody([line(p, 1)], 1000, { customerId: c.id }))).data;
+  const view = await visit(seller); await view.open("/sales/" + sale.id);
+  await view.page.click(`[data-testid=button-share-receipt-${sale.id}]`); await view.page.waitForSelector("[data-testid=receipt-whatsapp]");
+  const url = new URL(await view.page.$eval("[data-testid=receipt-whatsapp]", el => el.href));
+  assert.equal(url.host + url.pathname, "wa.me/221771234567");
+  const link = url.searchParams.get("text").match(/https?:\S+\/receipt\/share\/\S+/)[0];
+  const receipt = await fetch(base + new URL(link).pathname); assert.equal(receipt.status, 200); assert.match(await receipt.text(), /Client WhatsApp/);
+  assert.doesNotMatch(await view.page.$eval("[data-sidebar=sidebar]", el => el.innerText), /Rapports/, "a page the employee may not open is not in the menu");
+  await view.close();
+});

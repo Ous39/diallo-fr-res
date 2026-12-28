@@ -5,6 +5,20 @@
     <title>Diallo &amp; Frères — Gestion commerciale</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/app/apple-touch-icon.png" />
+    <meta name="theme-color" content="#174d85" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <script>
+      (function(){
+        // Customers install the shop, staff install the till.
+        var shop=/^\/(shop\/?)?$/.test(location.pathname);
+        function add(tag,values){var node=document.createElement(tag);for(var key in values)node.setAttribute(key,values[key]);document.head.appendChild(node);}
+        add("link",{rel:"manifest",href:shop?"/shop.webmanifest":"/staff.webmanifest"});
+        add("meta",{name:"apple-mobile-web-app-title",content:shop?"Diallo & Frères":"D&F Caisse"});
+        window.addEventListener("beforeinstallprompt",function(event){event.preventDefault();window.installPrompt=event;window.dispatchEvent(new Event("install-ready"));});
+      })();
+    </script>
   </head>
   <body>
     <div id="root">

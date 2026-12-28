@@ -13,7 +13,7 @@ const control = new pg.Client({ connectionString: raw }); await control.connect(
 const uploads = fs.mkdtempSync(path.join(os.tmpdir(), "diallo-uploads-"));
 const port = await new Promise(r => { const s = net.createServer().listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
 const env = { ...process.env, DATABASE_URL: target.toString(), NODE_ENV: "development", PORT: String(port), HOST: "127.0.0.1", TZ: "Africa/Dakar", TRUST_PROXY: "false",
-  SESSION_SECRET: crypto.randomBytes(32).toString("hex"), RECEIPT_SHARE_SECRET: crypto.randomBytes(32).toString("hex"), PUBLIC_APP_URL: "http://localhost:" + port,
+  SESSION_SECRET: crypto.randomBytes(32).toString("hex"), RECEIPT_SHARE_SECRET: crypto.randomBytes(32).toString("hex"), PUBLIC_APP_URL: "https://pos.example.sn",
   ENABLE_GUEST_ORDERS: "true", ENABLE_PUBLIC_STOREFRONT: "true", ENABLE_GUEST_DELIVERY: "true", ENABLE_SEED_DATA: "false", PRODUCT_UPLOAD_DIR: uploads, SENSITIVE_ROUTE_RATE_MAX: "1000000",
   OWNER_EMAIL: "owner@test.local", OWNER_PASSWORD: crypto.randomBytes(12).toString("hex"), WHATSAPP_ACCESS_TOKEN: "", WHATSAPP_PHONE_NUMBER_ID: "" };
 let server, code = 1; const tsx = path.resolve("node_modules/tsx/dist/cli.mjs"); let log = "";

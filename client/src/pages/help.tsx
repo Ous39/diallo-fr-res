@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import { BarChart3, ClipboardList, CreditCard, HelpCircle, Package, Receipt, Scale, Search, ShoppingCart, Truck, UserRound, Users, Warehouse } from "lucide-react";
+import { InstallApp, InstallGuide } from "@/components/install-app";
 import { PageHeader } from "@/components/page-header";
 import { Input } from "@/components/ui/input";
 import { language, t } from "@/lib/language";
@@ -120,6 +121,11 @@ export default function HelpPage() {
         <Input type="search" className="pl-9" value={search} onChange={event => setSearch(event.target.value)} placeholder={say(["Rechercher : remise, crédit, stock…", "Search: discount, credit, stock…"])} />
       </label>
       <div className="grid items-start gap-3 md:grid-cols-2">{found.map(topic => <TopicCard key={topic.path} topic={topic} />)}</div>
+      {!search && <section className="grid gap-4 rounded-xl border bg-card p-5">
+        <h2 className="text-lg font-semibold">{say(["Installer l’application", "Install the app"])}</h2>
+        <InstallGuide />
+        <InstallApp className="justify-self-start" />
+      </section>}
       {!found.length && <p className="flex items-center gap-2 text-muted-foreground"><HelpCircle className="h-5 w-5" aria-hidden />{say(["Aucun résultat. Essayez un autre mot.", "No results. Try another word."])}</p>}
     </div>
   );

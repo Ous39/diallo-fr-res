@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/input-otp";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth-context";
+import { InstallApp } from "@/components/install-app";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 const fr=language==="fr";
@@ -338,6 +339,7 @@ export default function LoginPage() {
             </form>
           </Form>
 
+          <InstallApp always className="mt-3 w-full" />
           <div className="mt-6 text-center text-sm text-muted-foreground">
             <a href="/" className="hover:text-primary">{t("Retour à l'accueil")}</a>
           </div>

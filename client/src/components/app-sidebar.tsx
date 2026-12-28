@@ -53,6 +53,7 @@ import {
 } from "@/components/ui/sidebar";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useQuery } from "@tanstack/react-query";
+import { InstallApp } from "@/components/install-app";
 import { useActionAccess } from "@/lib/action-permissions";
 import { useAuth } from "@/lib/auth-context";
 import { canAccessPageByPermissions, useCurrentUserPagePermissions } from "@/lib/page-permissions";
@@ -107,9 +108,10 @@ export function useNavigation() {
   const { data: permissions = [] } = useCurrentUserPagePermissions();
 
   const canCreate=useActionAccess("sales.create").canAccess;
+  const canReport=useActionAccess("reports.finance").canAccess;
   const visible = (item: {url:string}) => isAdmin
     ? item.url !== "/branches" || isBackDesk || !!branchControl?.enabledForAdmin
-    : canAccessPageByPermissions(item.url, permissions);
+    : canAccessPageByPermissions(item.url, permissions) && (item.url !== "/reports" || canReport);
   const canOrder=useActionAccess("orders.create").canAccess && visible({url:"/orders"});
   const sections=groups.map(group=>({...group,items:group.items.filter(visible)}));
   return {sections,canOrder,canCreate:canCreate&&visible({url:"/sales"}),user,uiConfig,isAdmin,isDeveloper,isBackDesk,location,handleLogout:logout};
@@ -211,6 +213,7 @@ export function AppSidebar() {
           </details>
         </SidebarGroup>}
         <SidebarGroup>{links([{url:"/help",title:fr?"Aide":"Help",icon:HelpCircle}])}</SidebarGroup>
+        <div className="px-4 pb-4"><InstallApp className="w-full border-sidebar-border bg-transparent" /></div>
       </SidebarContent>
 
       <SidebarFooter className="border-t border-sidebar-border">
