@@ -766,7 +766,7 @@ function ReportContent() {
                         <ResponsiveContainer width="100%" height={250}>
                           <BarChart data={chartData.paymentMethods} layout="vertical">
                             <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                            <XAxis type="number" className="text-xs" />
+                            <XAxis type="number" allowDecimals={false} className="text-xs" />
                             <YAxis
                               type="category"
                               dataKey="name"
@@ -774,7 +774,7 @@ function ReportContent() {
                               tickFormatter={formatStatus}
                               width={100}
                             />
-                            <ReTooltip formatter={(value: number) => [value, "Payments"]} />
+                            <ReTooltip formatter={(value: number) => [value, t("Payments")]} />
                             <Bar dataKey="value" fill={CHART_COLORS[2]} radius={[0, 4, 4, 0]} />
                           </BarChart>
                         </ResponsiveContainer>

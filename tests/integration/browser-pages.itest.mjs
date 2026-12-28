@@ -95,3 +95,9 @@ test("U-17 stock pages, notifications, the owner console and the shop speak plai
   assert.doesNotMatch(seen["/backdesk-console"], /\bD\d|Database connection|healthy|Session security|Low stock|Fix supplier/);
   await view.close();
 });
+test("U-19 the reports title keeps its place beside the buttons", async () => {
+  const view = await visit(await user("back_desk", shop)); await view.page.setViewport({ width: 826, height: 690 }); await view.open("/reports");
+  assert.equal(await view.page.$eval(".page-header h1", el => { const range = document.createRange(); range.selectNodeContents(el); return range.getClientRects().length; }), 1, "title on one line");
+  assert.ok(await view.page.$eval(".page-header p", el => el.clientWidth >= 200), "description readable");
+  await view.close();
+});

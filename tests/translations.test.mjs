@@ -52,3 +52,23 @@ test("every name, description and advice of the owner console exists in French",
   assert.ok(missing.length > 80);
   assert.deepEqual([...new Set(missing)].filter(text => !Object.hasOwn(consoleFrench, text) && !others.includes(`"${text}": `)), []);
 });
+
+test("every fixed answer of the server exists in French", () => {
+  const french = new Set();
+  for (const file of ["server-text", "server-messages"]) {
+    const visit = node => { if (ts.isPropertyAssignment(node)) french.add(node.name.text); ts.forEachChild(node, visit); };
+    visit(parse(`client/src/lib/${file}.ts`));
+  }
+  const missing = new Set();
+  for (const file of files("server")) {
+    const visit = node => {
+      if (ts.isPropertyAssignment(node) && node.name.text === "message" && ts.isStringLiteral(node.initializer)) {
+        const text = node.initializer.text;
+        if (!french.has(text) && !text.includes(" / ") && !/^Failed to /.test(text) && !/[éèàçêùôî]|\b(boutique|invalide|vente)\b/i.test(text)) missing.add(text);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(parse(file));
+  }
+  assert.deepEqual([...missing], []);
+});

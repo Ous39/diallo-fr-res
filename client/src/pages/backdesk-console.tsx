@@ -1014,7 +1014,7 @@ export default function BackDeskConsolePage() {
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-medium">{consoleText(issue.label)}</span>
                             <Badge variant="outline">{consoleText(issue.area)}</Badge>
-                            <Badge variant={issue.severity === "critical" ? "destructive" : "secondary"}>{issue.severity}</Badge>
+                            <Badge variant={issue.severity === "critical" ? "destructive" : "secondary"}>{consoleText(issue.severity)}</Badge>
                           </div>
                           <p className="mt-1 text-xs text-muted-foreground">{consoleText(issue.action)}</p>
                         </div>

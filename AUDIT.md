@@ -86,6 +86,7 @@ Severity: **Critical** = money, data or access at risk today. **High** = wrong r
 | U-16 | Low | `index.css:254` | The show-password eye was under its field on sign-in and profile, and the remove-photo button beside the photo | Shared button style no longer moves them |
 | U-17 | Low | stock pages, notifications, owner console, shop | Units and stock reasons in English ("80 piece", "Sale FIFO allocation"), dates as "déc. 28, 2026", amounts as "D1000.00", technical name for counter customers, "1 articles", chart axes with quarter sales | Plain French and English everywhere on these pages |
 | U-18 | Low | `modules.css:90`, `backdesk-console.tsx:870` | On phones the title "Mouvements de stock" was cut in the middle of a word; the owner's cash figure ran out of its box | Fixed |
+| U-19 | Low | `page-header.tsx`, server answers | At medium window widths the "Reports" title was crushed beside its buttons; about 170 refusal and result messages came out in English, such as "A settlement for this period is already submitted" | Title keeps its place; every fixed server answer has a French text, checked by a test |
 
 ## 2. Checked and correct
 

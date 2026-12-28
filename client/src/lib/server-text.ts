@@ -1,3 +1,4 @@
+import { serverMessages } from "@/lib/server-messages";
 import { amount } from "@/lib/units";
 // The server stores activity and notifications in English and answers some requests in English.
 // Everything here turns those texts into French when they are shown; unknown text passes through unchanged.
@@ -147,8 +148,9 @@ function translated(message: string, french: boolean): string {
   if (parts.length === 2 && /[éèàçêùôî’]|\b(le|la|les|de|un|une|cette?|votre|vous)\b/i.test(parts[0])) return parts[french ? 0 : 1];
   // Counter sales carry a technical name, and stock is stored as "80.00 piece".
   message = message.replace(/Walk-in(?:Retail|Wholesale)Sale - .*? -\d{12}/g, french ? "client comptoir" : "walk-in customer");
-  if (!french) return message.replace(/^(New stock batch added for .+: )(.+)$/s, (_all, start, added) => start + readable(added, false));
+  if (!french) return /^(Revised )?[Ss]ale FIFO allocation$/.test(message) ? (message.startsWith("R") ? "Sale changed" : "Sale") : message.replace(/^(New stock batch added for .+: )(.+)$/s, (_all, start, added) => start + readable(added, false));
   if (Object.hasOwn(exact, message)) return exact[message];
+  if (Object.hasOwn(serverMessages, message)) return serverMessages[message];
   for (const [pattern, write] of patterns) {
     const found = pattern.exec(message);
     if (found) return write(...found.slice(1));
