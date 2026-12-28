@@ -188,10 +188,11 @@ try{
     await page.tap('[data-act="review"]');
     await visible(".df-review");
     await visible(".pos-dock");
-    await page.tap('.pos-dock a[href="/dashboard"]');
-    await visible("dialog[open]");
-    await page.keyboard.press("Escape");
-    await visible(".df-review");
+    // Leaving keeps the unfinished cart on hold instead of losing it.
+    await page.tap('[data-act="hold"]');
+    await visible("[data-held]");
+    await page.tap("[data-held]");
+    await visible('[data-act="review"]');
   }
   await checkout();
   for (const width of [320,390]){
@@ -266,8 +267,14 @@ try{
         await visible(".df-line");
       }
       if(kind==="orders" && width===1592){
-        await page.type("#df-guest","Test customer");
-        await page.click(".df-primary");
+        await page.click("#df-customer");
+        await visible("[data-testid=customer-search]");
+        await page.type("[data-testid=customer-search]","Test customer");
+        await page.click("[data-testid=new-customer]");
+        await visible("[data-testid=save-new-customer]:enabled");
+        await page.click("[data-testid=save-new-customer]");
+        await visible("[data-act=submit]:enabled");
+        await page.click("[data-act=submit]");
         await visible(".tx-popup-orders");
         await page.click(".tx-popup-close");
         await visible(".df-success");
@@ -321,7 +328,7 @@ try{
     await visible(".df-in-cart");
     if(width<500)await page.click("[data-act=review]");
     await visible(".df-primary:enabled");
-    await page.click(".df-primary");
+    await page.click("[data-act=submit]");
     await visible(".result-card");
     assert.match(await page.$eval(".result-card",el=>el.textContent!),/50/);
     if(process.env.POS_CAPTURE)await page.screenshot({path:process.env.POS_CAPTURE+"-success-"+width+".png"});

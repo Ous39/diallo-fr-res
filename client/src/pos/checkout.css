@@ -14,7 +14,7 @@
 }
 .dark .df-pos{--green:#63dfb7;--warning:#ffc381}
 .df-pos * {box-sizing:border-box;min-width:0}
-.df-pos [hidden],.df-eyebrow,.df-pos .df-back,.df-pos .df-review-button {display:none!important}
+.df-pos [hidden],.df-pos .df-back,.df-pos .df-review-button {display:none!important}
 .df-pos button,.df-secondary,.df-success a{
   display:inline-flex;justify-content:center;align-items:center;gap:6px;border-radius:9px;
   padding:9px 13px;font-size:13px;font-weight:600;background:var(--paper);border:1px solid var(--line);
@@ -107,7 +107,7 @@
 .df-confirm .df-final-total{display:none}
 .df-order .df-totals>div:first-child{display:none}
 .df-cart label {font-size:12px;font-weight:600;display:grid;gap:5px}
-.df-cart-fields>label:has(#df-guest,#df-phone,#df-payment,#df-paid){grid-column:auto}
+.df-cart-fields>label:has(#df-payment,#df-paid){grid-column:auto}
 .df-cart .df-panelhead {margin:0}
 .df-pos button.df-match {color:var(--link);background:var(--wash)}
 .df-cart .df-lines{border-block:1px solid var(--line);margin:3px 0}
@@ -129,7 +129,7 @@
 @container (width < 355px){
   .df-line-controls{grid-template-columns:1fr 1.25fr}
   .df-line-controls strong{grid-column:1/-1}
-  .df-cart-fields>label:has(#df-guest,#df-phone,#df-payment,#df-paid){grid-column:1/-1}
+  .df-cart-fields>label:has(#df-payment,#df-paid){grid-column:1/-1}
 }
 .df-cart .df-totals{display:grid;gap:7px}
 .df-totals input{width:115px;text-align:right}
@@ -166,10 +166,10 @@
   .df-products.df-grid .df-photo{min-height:clamp(66px,10vh,108px)}
   .df-products.df-grid .df-product{gap:6px;padding:8px}
   .df-cart-fields{padding:3px 7px 3px 3px;gap:8px 12px}
-  .df-cart-fields>label:has(#df-customer,#df-type){grid-column:auto}
-  .df-cart-fields>label:has(#df-customer){grid-row:2}
+  .df-cart-fields>:is(.df-field,label:has(#df-type)){grid-column:auto}
+  .df-cart-fields>.df-field{grid-row:2}
   .df-cart-fields>label:has(#df-type){grid-row:2}
-  .df-cart-fields:not(:has(#df-type))>label:has(#df-customer){grid-column:1/-1}
+  .df-cart-fields:not(:has(#df-type))>.df-field{grid-column:1/-1}
   .df-cart-fields .df-lines .df-empty{padding:14px 0}
   .df-cart-fields .df-totals .df-total{display:none}
   .df-cart-fields .df-totals:not(:has(label:not([hidden]))){display:none}
@@ -180,6 +180,8 @@
   .df-confirm .df-primary{grid-column:2;grid-row:2}
   .df-confirm .df-clear{grid-column:1;grid-row:2}
   .df-pos .df-confirm .df-primary{min-height:45px}
+  .df-confirm .df-secondary-actions{grid-column:1;grid-row:2}
+  .df-confirm .df-secondary-actions button{flex:none}
   .df-pos:has(.df-success) .df-head{display:none}
   .df-pos>.df-success{max-height:30dvh;overflow:auto}
   .df-error{padding:10px;margin-bottom:10px;max-height:18vh;overflow:auto;flex:none}
@@ -224,3 +226,39 @@
   .df-list .df-product-price{grid-column:1/-1}
 
 }
+
+/* Customer, notes, carts on hold and shortcuts */
+.df-field{display:grid;gap:5px;font-size:12px;font-weight:600}
+.df-field button{justify-content:flex-start;min-height:42px;padding:0 11px;border-color:hsl(var(--input,215 26% 80%));font-size:14px}
+.df-field button strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;text-align:left}
+.df-cash{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:6px}
+.df-cash button{min-height:42px;padding:6px 4px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.df-change{font-size:17px;border-radius:10px;padding:10px 13px;background:color-mix(in srgb,var(--green) 12%,var(--paper));color:var(--green)}
+.df-secondary-actions{display:flex;gap:6px}
+.df-secondary-actions button{flex:1;padding-inline:10px;min-height:42px;white-space:nowrap}
+.df-held{display:flex;align-items:center;gap:8px;overflow-x:auto;margin-bottom:12px;padding:6px 10px;border-radius:12px;background:var(--wash);border:1px solid var(--line);flex:none}
+.df-held>*{flex:none}
+.df-held-item{display:flex}
+.df-held-item button:first-child{border-radius:9px 0 0 9px}
+.df-held-item .df-remove{border-radius:0 9px 9px 0;border-left:0;padding:0;width:38px;font-size:18px}
+.df-pos button.df-more{grid-column:1/-1}
+.df-pos kbd{flex:none;font-family:inherit;font-size:10px;font-weight:600;line-height:1;border:1px solid currentColor;border-radius:5px;padding:3px 4px;opacity:.65}
+@media(max-width:1000px),(pointer:coarse){.df-pos kbd{display:none}}
+.df-error{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.df-dialog{margin:auto;width:min(94vw,440px);max-height:min(90dvh,640px);padding:0;border:0;border-radius:16px;color:var(--ink);background:var(--paper);box-shadow:0 18px 60px #0007}
+.df-dialog::backdrop{background:#0008}
+.df-dialog-body{display:grid;gap:12px;padding:18px}
+.df-dialog-head,.df-dialog-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.df-dialog-actions{justify-content:flex-end}
+.df-dialog-actions button{min-height:44px}
+.df-dialog-head .df-remove{border:0;font-size:24px;width:44px;height:44px;padding:0}
+.df-dialog .df-primary{background:#106448;color:#fff;border-color:#106448}
+.df-dialog .df-error{margin:0;padding:10px}
+.df-form{display:grid;gap:12px}
+.df-form label{display:grid;gap:5px;font-size:13px;font-weight:600}
+.df-dialog :is(input,select){font-size:16px;height:46px}
+.df-customer-list{display:grid;gap:4px;max-height:min(46dvh,330px);overflow-y:auto;overscroll-behavior:contain}
+.df-customer-list button{justify-content:space-between;min-height:46px;border-color:transparent;text-align:left;width:100%}
+.df-customer-list button:not(:disabled):hover{background:var(--wash)}
+.df-customer-list small{flex:none;font-size:13px}
+.df-customer-list strong{overflow-wrap:anywhere}

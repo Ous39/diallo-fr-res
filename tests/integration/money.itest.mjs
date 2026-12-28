@@ -100,6 +100,23 @@ test("M-10 a product whose units cannot be converted exactly is refused with an 
   assert.equal(good.status, 201, JSON.stringify(good.data));
 });
 
+test("M-18 an order retry with a changed cart is refused instead of returning the old order", async () => {
+  const p = await product(main), c = await customer(main), checkoutRequestId = uuid();
+  const make = qty => clerk.post("/api/orders", { checkoutRequestId, customerId: c.id, items: [line(p, qty)] });
+  const first = await make(2), again = await make(2), changed = await make(3);
+  assert.equal(first.status, 201); assert.equal(again.status, 200); assert.equal(again.data.id, first.data.id); assert.equal(again.data.replayed, true);
+  assert.equal(changed.status, 409); assert.equal(changed.data.code, "ORDER_ALREADY_SAVED");
+});
+
+test("M-19 changing the stock unit of a product that has stock needs a confirmation", async () => {
+  const p = await product(main, { unit: "piece" });
+  const body = { unit: "box", pricingMethods: [{ methodName: "box", factor: 1, retailPrice: "1000", wholesalePrice: "900", isDefault: true }] };
+  const refused = await admin.patch(`/api/products/${p.id}?shopId=${main}`, body);
+  assert.equal(refused.status, 409); assert.equal(refused.data.code, "UNIT_CHANGE"); assert.equal((await row("products", p.id)).unit, "piece");
+  const confirmed = await admin.patch(`/api/products/${p.id}?shopId=${main}`, { ...body, confirmUnitChange: true });
+  assert.equal(confirmed.status, 200, JSON.stringify(confirmed.data)); assert.equal((await row("products", p.id)).unit, "box");
+});
+
 test("M-11 dashboard, sales report, product report and branch page agree", async () => {
   const shop = await branch(), boss = await user("admin", shop), seller = await user("employee", shop);
   await grant(owner, seller.id, ["sales.create", "payments.create", "sales.edit", "reports.finance"]);

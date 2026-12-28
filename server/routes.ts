@@ -3067,7 +3067,12 @@ app.put("/api/sales/:id", requireAuth, async (req, res) => {
     if(req.body.checkoutRequestId!=null&&!key.success)return res.status(400).json({message:'Invalid order request ID'});
     const manualNumber='ORD-'+(key.success?crypto.createHash('sha256').update(`${actor.id}:${orderShopId}:${key.data}`).digest('hex').slice(0,24).toUpperCase():crypto.randomBytes(12).toString('hex').toUpperCase());
     const [previous]=await db.select().from(orders).where(eq(orders.orderNumber,manualNumber));
-    if(previous)return res.status(200).json(previous);
+    if(previous){
+      // A retry returns the saved order only if it is the same one. A cart changed after a lost answer is not.
+      let same=false;
+      try{same=previous.customerId===Number(customerId)&&saleLineSignature(items)===saleLineSignature(await storage.getOrderItems(previous.id));}catch{/* not comparable */}
+      return same?res.status(200).json({...previous,replayed:true}):res.status(409).json({code:'ORDER_ALREADY_SAVED',message:`La commande ${previous.orderNumber} est déjà enregistrée avec un autre contenu. Ouvrez-la avant d’en créer une nouvelle. / Order ${previous.orderNumber} is already saved with different contents. Open it before creating another.`});
+    }
     if(!Array.isArray(items)||items.length===0||items.length>100||!['pending','confirmed','processing','delivered'].includes(status||'pending'))return res.status(400).json({message:'Invalid order details'});
     const customer = await storage.getCustomer(customerId);
     if (!customer || !customer.isActive || customer.shopId !== orderShopId || customer.isDefault) {
