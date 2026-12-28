@@ -385,12 +385,12 @@ export default function BranchesPage() {
         <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle>{editing ? t("Edit Branch") : t("Create Branch")}</DialogTitle>
-            <DialogDescription>{t("Use short branch codes like SHOP1, SHOP2, MAIN, FARATO, or BANJUL. The code is used in reports and branch separation.")}</DialogDescription>
+            <DialogDescription>{t("Use short branch codes like SHOP1, SHOP2, MAIN or SANGALKAM. The code is used in reports and branch separation.")}</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2"><Label>{t("Name *")}</Label><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value, code: editing ? form.code : normalizeCodePreview(e.target.value) })} placeholder={t("Shop 1")} /></div>
             <div className="space-y-2"><Label>{t("Code *")}</Label><Input value={form.code} onChange={(e) => setForm({ ...form, code: normalizeCodePreview(e.target.value) })} placeholder="SHOP1" /></div>
-            <div className="space-y-2"><Label>{t("Emplacement")}</Label><Input value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder={t("Banjul, Farato...")} /></div>
+            <div className="space-y-2"><Label>{t("Emplacement")}</Label><Input value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder={t("Sangalkam, Rufisque...")} /></div>
             <div className="space-y-2"><Label>{t("Téléphone")}</Label><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+220 ..." /></div>
             <div className="space-y-2"><Label>{t("Responsable / superviseur")}</Label><Input value={form.managerName} onChange={(e) => setForm({ ...form, managerName: e.target.value })} placeholder={t("Branch manager name")} /></div>
             <div className="space-y-2"><Label>{t("Fond de caisse initial")}</Label><Input type="number" min="0" step="0.01" value={form.openingFloat} onChange={(e) => setForm({ ...form, openingFloat: e.target.value })} /></div>

@@ -290,6 +290,9 @@ function generateInvoiceNumber(): string {
   return `INV-${year}${month}-${crypto.randomInt(1_000_000).toString().padStart(6, "0")}`;
 }
 
+// Backup codes open an account, so only their fingerprint is kept.
+const hashBackupCode = (code: string) => crypto.createHash("sha256").update(code.trim().toUpperCase()).digest("hex");
+
 // Helper function to remove sensitive fields from user objects
 function sanitizeUser(user: any) {
   const { password, twoFactorSecret, twoFactorBackupCodes, ...sanitized } = user;
@@ -519,7 +522,7 @@ export async function registerRoutes(
   // COOKIE_SECURE controls HTTPS-only cookies so local server checks on http://127.0.0.1:5000 can still persist sessions.
   app.use(
     session({
-      name: "jallows.sid",
+      name: "diallo.sid",
       store: new PgStore({
         pool: sessionPool,
         tableName: "session",
@@ -548,7 +551,7 @@ export async function registerRoutes(
       if (account?.active) return next();
       req.session.destroy(error=>{
         if(error) console.error("Session revocation failed");
-        res.clearCookie("jallows.sid",{path:"/"});
+        res.clearCookie("diallo.sid",{path:"/"});
         res.status(401).json({message:"Sign in again"});
       });
     } catch (error) {next(error);}
@@ -688,7 +691,8 @@ export async function registerRoutes(
       // Check backup codes if TOTP failed
       if (!isValid && user.twoFactorBackupCodes) {
         const backupCodes = user.twoFactorBackupCodes;
-        const codeIndex = backupCodes.indexOf(code);
+        // Codes issued before this version were stored as written; they keep working until used.
+        const codeIndex = backupCodes.findIndex(stored => stored === hashBackupCode(code) || stored === code.toUpperCase());
         if (codeIndex !== -1) {
           isValid = true;
           // Remove used backup code
@@ -821,7 +825,7 @@ export async function registerRoutes(
       // Temporarily store the secret (not enabled yet)
       await storage.updateUser(user.id, { 
         twoFactorSecret: secret,
-        twoFactorBackupCodes: backupCodes,
+        twoFactorBackupCodes: backupCodes.map(hashBackupCode),
       } as any);
 
       res.json({
@@ -854,7 +858,7 @@ export async function registerRoutes(
       }
 
       // Verify the code
-      const isValid = authenticator.check(code, user.twoFactorSecret);
+      const isValid = authenticator.check(String(code ?? ""), user.twoFactorSecret);
       if (!isValid) {
         return res.status(400).json({ message: "Invalid verification code" });
       }
@@ -885,14 +889,14 @@ export async function registerRoutes(
       }
 
       // Verify password
-      const passwordMatch = await bcrypt.compare(password, user.password);
+      const passwordMatch = await bcrypt.compare(String(password ?? ""), user.password);
       if (!passwordMatch) {
         return res.status(400).json({ message: "Password is incorrect" });
       }
 
       // Verify 2FA code
       if (user.twoFactorSecret) {
-        const isValid = authenticator.check(code, user.twoFactorSecret);
+        const isValid = authenticator.check(String(code ?? ""), user.twoFactorSecret);
         if (!isValid) {
           return res.status(400).json({ message: "Invalid verification code" });
         }
@@ -946,7 +950,7 @@ export async function registerRoutes(
       }
 
       // Verify password
-      const passwordMatch = await bcrypt.compare(password, user.password);
+      const passwordMatch = await bcrypt.compare(String(password ?? ""), user.password);
       if (!passwordMatch) {
         return res.status(400).json({ message: "Password is incorrect" });
       }
@@ -956,7 +960,7 @@ export async function registerRoutes(
         crypto.randomBytes(4).toString("hex").toUpperCase()
       );
 
-      await storage.updateUser(user.id, { twoFactorBackupCodes: backupCodes } as any);
+      await storage.updateUser(user.id, { twoFactorBackupCodes: backupCodes.map(hashBackupCode) } as any);
       await logActivity(user.id, "regenerated 2FA backup codes", "auth", undefined, undefined, req.ip);
 
       res.json({ backupCodes });

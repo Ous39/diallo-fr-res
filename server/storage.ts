@@ -350,7 +350,7 @@ class BatchNumberGenerator {
       ? productSku.replace(/[^A-Z0-9]/gi, "").toUpperCase().slice(0, 6)
       : `P${String(productId).padStart(4, "0")}`;
 
-    return `JFB-${productRef}-${yyyy}${mm}${dd}-${hh}${mi}${ss}-${seq}`;
+    return `DF-${productRef}-${yyyy}${mm}${dd}-${hh}${mi}${ss}-${seq}`;
   }
 }
 

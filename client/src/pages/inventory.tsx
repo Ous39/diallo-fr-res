@@ -103,7 +103,7 @@ function generateFrontendBatchPreview(
   // Preview only. Final unique sequence should come from backend.
   const sequence = "001";
 
-  return `JFB-${productRef}-${date}-${time}-...`;
+  return `DF-${productRef}-${date}-${time}-...`;
 }
 
 const defaultFormValues: BatchFormData = {
@@ -695,7 +695,7 @@ export default function InventoryPage() {
                               </div>
 
                               <FormDescription>
-                                {t("Format: JFB-[PRODUCT]-YYYYMMDD-HHMMSS-[SEQ]")}
+                                {t("Format: DF-[PRODUCT]-YYYYMMDD-HHMMSS-[SEQ]")}
                               </FormDescription>
                               <FormMessage />
                             </FormItem>

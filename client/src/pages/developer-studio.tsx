@@ -46,7 +46,6 @@ type UiConfig = {
   tableMode: "comfortable" | "compact";
   pageWidth: "fluid" | "contained";
   animationLevel: "full" | "reduced";
-  receiptBrandLock: boolean;
   developerModeEnabled: boolean;
   handoffNotes: string;
 };
@@ -84,13 +83,12 @@ const DEFAULT_CONFIG: UiConfig = {
   tableMode: "comfortable",
   pageWidth: "fluid",
   animationLevel: "full",
-  receiptBrandLock: true,
   developerModeEnabled: true,
   handoffNotes: "",
 };
 
 const PRESETS = [
-  { name: "Jallow green", value: "211 71% 31%" },
+  { name: "Diallo blue", value: "211 71% 31%" },
   { name: "Fresh lime", value: "84 81% 38%" },
   { name: "Premium gold", value: "38 92% 42%" },
   { name: "Ocean blue", value: "197 84% 38%" },
@@ -257,13 +255,6 @@ export default function DeveloperStudioPage() {
                       <SelectContent>{PRESETS.map((p) => <SelectItem key={p.value} value={p.value}>{p.name}</SelectItem>)}</SelectContent>
                     </Select>
                   </div>
-                </div>
-                <div className="flex items-center justify-between rounded-lg border p-3">
-                  <div>
-                    <Label>Lock receipt brand to Jallow&apos;s Fruits</Label>
-                    <p className="text-xs text-muted-foreground">Prevents old external branding from appearing on receipts.</p>
-                  </div>
-                  <Switch aria-label="Receipt brand lock" checked={form.receiptBrandLock} onCheckedChange={(checked) => setForm({ ...form, receiptBrandLock: checked })} />
                 </div>
               </CardContent>
             </Card>

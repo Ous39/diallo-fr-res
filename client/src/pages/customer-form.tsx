@@ -52,7 +52,7 @@ export default function CustomerFormPage() {
   const { toast } = useToast();
   const { isAdmin } = useAuth();
 
-  const { data: customer, isLoading: isLoadingCustomer } = useQuery<Customer>({
+  const { data: customer, isLoading: isLoadingCustomer, isError: customerMissing } = useQuery<Customer>({
     queryKey: ["/api/customers", params.id],
     enabled: !!isEditing,
   });
@@ -141,6 +141,13 @@ export default function CustomerFormPage() {
   };
 
   const isPending = createMutation.isPending || updateMutation.isPending;
+
+  if (isEditing && customerMissing) return (
+    <div className="space-y-4" role="alert">
+      <p>{t("Customer not found or unavailable.")}</p>
+      <Button variant="outline" onClick={() => setLocation("/customers")}>{t("Back")}</Button>
+    </div>
+  );
 
   if (isEditing && isLoadingCustomer) {
     return (

@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useSidebar } from "@/components/ui/sidebar";
 import { t, language } from "@/lib/language";
 import { Link, useLocation } from "wouter";
-import jallowsLogo from "@/assets/diallo-logo.png";
+import logo from "@/assets/diallo-logo.png";
 import {
   LayoutDashboard,
   Package,
@@ -186,7 +186,7 @@ export function AppSidebar() {
       <SidebarHeader className="border-b border-sidebar-border">
         <div className="flex items-center gap-3 px-2 py-3">
           <img 
-            src={jallowsLogo} 
+            src={logo} 
             alt="Diallo & Frères" 
             className="h-10 w-10 rounded-lg object-cover"
           />

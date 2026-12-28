@@ -6,7 +6,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Eye, EyeOff, Loader2, ShieldCheck, ArrowLeft } from "lucide-react";
-import jallowsLogo from "@/assets/diallo-logo.png";
+import logo from "@/assets/diallo-logo.png";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -182,7 +182,7 @@ export default function LoginPage() {
         <Card className="w-full max-w-md">
           <CardHeader className="text-center">
             <img 
-              src={jallowsLogo} 
+              src={logo} 
               alt="Diallo & Frères" 
               className="mx-auto mb-4 h-20 w-20 rounded-xl object-cover"
             />
@@ -256,7 +256,7 @@ export default function LoginPage() {
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <img 
-            src={jallowsLogo} 
+            src={logo} 
             alt="Diallo & Frères" 
             className="mx-auto mb-4 h-20 w-20 rounded-xl object-cover"
           />

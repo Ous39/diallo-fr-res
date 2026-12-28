@@ -173,6 +173,27 @@ test("S-23 the approve-expenses permission works, within the branch and never fo
   assert.equal((await row("expenses", theirs.id)).is_approved, true);
 });
 
+test("S-24 two-step sign-in: codes, single-use backup codes, five attempts, no readable backup codes", async () => {
+  const { authenticator } = (await import("otplib")).default ?? await import("otplib");
+  const person = await user("employee", main);
+  const setup = await person.post("/api/auth/2fa/setup");
+  assert.equal(setup.status, 200); assert.equal(setup.data.backupCodes.length, 8);
+  assert.equal((await person.post("/api/auth/2fa/verify", { code: "000000" })).status, 400);
+  assert.equal((await person.post("/api/auth/2fa/verify", {})).status, 400);
+  assert.equal((await person.post("/api/auth/2fa/verify", { code: authenticator.generate(setup.data.secret) })).status, 200);
+  const stored = (await row("users", person.id)).two_factor_backup_codes;
+  for (const code of setup.data.backupCodes) assert.ok(!JSON.stringify(stored).includes(code), "backup codes are not readable in the database");
+  const signIn = async code => { const c = client(), first = await c.login(person.email); assert.equal(first.data.requiresTwoFactor ?? first.data.twoFactorRequired ?? true, true); assert.equal((await c.get("/api/products")).status, 401); return { c, r: await c.post("/api/auth/verify-2fa", { code }) }; };
+  assert.equal((await signIn(authenticator.generate(setup.data.secret))).r.status, 200);
+  assert.equal((await signIn(setup.data.backupCodes[0].toLowerCase())).r.status, 200);
+  assert.equal((await signIn(setup.data.backupCodes[0])).r.status, 401, "a backup code works once");
+  await db.query("update users set two_factor_backup_codes=array['OLDCODE1'] where id=$1", [person.id]);
+  assert.equal((await signIn("OLDCODE1")).r.status, 200, "codes issued before the update still work");
+  const { c, r } = await signIn("111111"); assert.equal(r.status, 401);
+  for (let i = 0; i < 4; i++) await c.post("/api/auth/verify-2fa", { code: "111111" });
+  assert.equal((await c.post("/api/auth/verify-2fa", { code: authenticator.generate(setup.data.secret) })).status, 400, "back to the password step");
+});
+
 test("S-19 every staff endpoint refuses a visitor who is not signed in", async () => {
   const anonymous = client();
   for (const p of ["products", "inventory/batches", "suppliers", "customers", "sales", "sales/1", "sales/1/receipt/pdf", "payments", "orders", "orders/1", "orders/qr-poster", "notifications", "settlements", "settlements/advanced", "reports/stats", "reports/export/sales", "users", "settings", "expenses", "follow-ups", "appointments", "stock-movements", "creditors", "debtors", "manual-debts", "settlement-history", "activity-logs", "backdesk/overview", "backdesk/table/users", "ui-config", "shops", "profile", "page-permissions", "currency-rates", "custom-pages"])
