@@ -135,7 +135,7 @@ app.use((req, res, next) => {
     res.set("Cache-Control","no-store");
     try {
       const probe = {
-        text:"select s.checkout_request_id, s.cancelled_at, o.sale_id, c.locked_period, a.action_key from sales s, orders o, cash_settlements c, action_permissions a limit 0",
+        text:"select s.checkout_request_id, s.cancelled_at, o.sale_id, c.locked_period, a.action_key, p.barcode from sales s, orders o, cash_settlements c, action_permissions a, products p limit 0",
         query_timeout:3000,
       };
       await pool.query(probe);

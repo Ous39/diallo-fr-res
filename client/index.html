@@ -18,7 +18,7 @@
       (function(){
         var retry=document.getElementById("startup-retry");
         var description=document.getElementById("startup-message");
-        var english=(navigator.language||"").indexOf("fr")!==0;
+        var english=/[?&]lang=en(&|$)/.test(location.search);
         try {var saved=localStorage.getItem("diallo-language");if(saved)english=saved==="en";}catch(e){}
         description.textContent=english?"Opening the shop…":"Ouverture de la boutique…";
         retry.textContent=english?"Retry":"Réessayer";

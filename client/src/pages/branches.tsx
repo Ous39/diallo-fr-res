@@ -254,15 +254,15 @@ export default function BranchesPage() {
           <CardContent><div className="text-2xl font-bold">{money(totals.expenses)}</div><p className="text-xs text-muted-foreground">{t("Boutiques sélectionnées")}</p></CardContent>
         </Card>
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2"><TrendingUp className="h-4 w-4" />{t("CA − dépenses")}</CardTitle></CardHeader>
-          <CardContent><div className={Number(totals.profit) >= 0 ? "text-2xl font-bold text-emerald-600" : "text-2xl font-bold text-red-600"}>{money(totals.profit)}</div><p className="text-xs text-muted-foreground">{t("Chiffre d’affaires moins dépenses, avant le coût des marchandises.")}</p></CardContent>
+          <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2"><TrendingUp className="h-4 w-4" />{t("Résultat brut")}</CardTitle></CardHeader>
+          <CardContent><div className={Number(totals.profit) >= 0 ? "text-2xl font-bold text-emerald-600" : "text-2xl font-bold text-red-600"}>{money(totals.profit)}</div><p className="text-xs text-muted-foreground">{t("Chiffre d’affaires moins le coût des marchandises et les dépenses approuvées.")}</p></CardContent>
         </Card>
       </div>
 
       {bestBranch && (
         <details className="branch-highlight">
             <summary>{t("Meilleure boutique")} · {bestBranch.name}</summary><strong>{money(bestBranch.profit)}</strong>
-              <p>{t("Chiffre d’affaires moins dépenses, avant le coût des marchandises.")}</p>
+              <p>{t("Chiffre d’affaires moins le coût des marchandises et les dépenses approuvées.")}</p>
               </details>
       )}
       <Card>
@@ -369,7 +369,7 @@ export default function BranchesPage() {
                         </div>
                       </div>
                       <div className="pt-2 border-t flex justify-between items-center">
-                        <span className="text-xs text-muted-foreground">{t("CA − dépenses (hors coût du stock)")}</span>
+                        <span className="text-xs text-muted-foreground">{t("CA − coût des marchandises − dépenses")}</span>
                         <Badge className={Number(branch.profit || 0) >= 0 ? "bg-green-600" : "bg-red-600"}>{money(branch.profit)}</Badge>
                       </div>
                     </CardContent>

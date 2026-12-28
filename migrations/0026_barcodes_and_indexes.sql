@@ -1,0 +1,24 @@
+-- Additive only. Adds an optional barcode and the indexes used by receipts, debts, stock and permissions.
+ALTER TABLE products ADD COLUMN IF NOT EXISTS barcode text;
+CREATE UNIQUE INDEX IF NOT EXISTS products_shop_barcode_idx ON products(shop_id, barcode) WHERE barcode IS NOT NULL;
+CREATE INDEX IF NOT EXISTS sale_items_sale_idx ON sale_items(sale_id);
+CREATE INDEX IF NOT EXISTS sale_items_product_idx ON sale_items(product_id);
+CREATE INDEX IF NOT EXISTS sales_customer_idx ON sales(customer_id);
+CREATE INDEX IF NOT EXISTS sales_shop_created_idx ON sales(shop_id, created_at);
+CREATE INDEX IF NOT EXISTS payments_sale_idx ON payments(sale_id);
+CREATE INDEX IF NOT EXISTS payments_customer_idx ON payments(customer_id);
+CREATE INDEX IF NOT EXISTS payments_shop_created_idx ON payments(shop_id, created_at);
+CREATE INDEX IF NOT EXISTS orders_sale_idx ON orders(sale_id);
+CREATE INDEX IF NOT EXISTS orders_shop_created_idx ON orders(shop_id, created_at);
+CREATE INDEX IF NOT EXISTS order_items_order_idx ON order_items(order_id);
+CREATE INDEX IF NOT EXISTS inventory_batches_product_idx ON inventory_batches(product_id, received_date, id);
+CREATE INDEX IF NOT EXISTS inventory_batches_supplier_idx ON inventory_batches(supplier_id);
+CREATE INDEX IF NOT EXISTS stock_movements_reference_idx ON stock_movements(reference_number);
+CREATE INDEX IF NOT EXISTS stock_movements_product_idx ON stock_movements(product_id, created_at);
+CREATE INDEX IF NOT EXISTS product_sales_methods_product_idx ON product_sales_methods(product_id);
+CREATE INDEX IF NOT EXISTS page_permissions_user_idx ON page_permissions(user_id);
+CREATE INDEX IF NOT EXISTS notification_reads_user_idx ON notification_reads(user_id, notification_id);
+CREATE INDEX IF NOT EXISTS activity_logs_created_idx ON activity_logs(created_at);
+CREATE INDEX IF NOT EXISTS manual_debts_customer_idx ON manual_debts(customer_id);
+CREATE INDEX IF NOT EXISTS manual_debt_payments_debt_idx ON manual_debt_payments(manual_debt_id);
+CREATE INDEX IF NOT EXISTS supplier_payments_supplier_idx ON supplier_payments(supplier_id);

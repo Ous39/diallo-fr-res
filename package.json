@@ -21,7 +21,8 @@
     "audit:financial": "node script/audit-financial.mjs",
     "release:check": "npm test && npm run check && npm run build && npm audit --omit=dev --audit-level=high",
     "phase1:package": "node script/package-phase1.mjs",
-    "phase1:browser": "node script/verify-renderer.mjs"
+    "phase1:browser": "node script/verify-renderer.mjs",
+    "db:upgrade": "node script/upgrade-database.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
@@ -139,6 +140,7 @@
     "yaml": "^2.9.0",
     "lodash": "^4.18.1",
     "esbuild": "^0.25.12",
-    "glob": "^13.0.6"
+    "glob": "^13.0.6",
+    "postcss-selector-parser": "^6.1.6"
   }
 }

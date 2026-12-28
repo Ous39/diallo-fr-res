@@ -84,7 +84,7 @@ type AccountLimits = {
 
 const userSchema = z.object({
   email: z.string().email("Invalid email address"),
-  password: z.string().min(6, "Password must be at least 6 characters").optional().or(z.literal("")),
+  password: z.string().min(8, t("Utilisez au moins 8 caractères")).optional().or(z.literal("")),
   firstName: z.string().min(1, "First name is required"),
   lastName: z.string().min(1, "Last name is required"),
   role: z.enum(["admin", "employee", "back_desk", "developer"]),
@@ -128,7 +128,7 @@ export default function UsersPage() {
     enabled: !!viewingActivityUserId,
   });
 
-  const form = useForm<UserForm>({
+  const form = useForm<z.input<typeof userSchema>, unknown, UserForm>({
     resolver: zodResolver(userSchema),
     defaultValues: {
       email: "",

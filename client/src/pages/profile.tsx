@@ -25,7 +25,7 @@ const profileFormSchema = z.object({
 
 const passwordFormSchema = z.object({
   currentPassword: z.string().min(1, "Current password is required"),
-  newPassword: z.string().min(6, "Password must be at least 6 characters"),
+  newPassword: z.string().min(8, t("Utilisez au moins 8 caractères")),
   confirmPassword: z.string().min(1, "Please confirm your password"),
 }).refine(data => data.newPassword === data.confirmPassword, {
   message: "Passwords don't match",
@@ -506,7 +506,7 @@ export default function ProfilePage() {
                         </Button>
                       </div>
                     </FormControl>
-                    <FormDescription>Must be at least 6 characters</FormDescription>
+                    <FormDescription>{t("Utilisez au moins 8 caractères")}</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}

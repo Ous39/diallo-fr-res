@@ -20,7 +20,7 @@ async function main() {
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
-      for (const filename of ["0016_security_single_device_admin_limits.sql", "0017_saas_business_subscription_audit_stock_transfer.sql", "0018_database_per_business_tenant_isolation.sql", "0019_tenant_workability_fixes.sql", "0020_developer_role_and_ui_settings.sql", "0021_action_permissions_reports_orders.sql"]) {
+      for (const filename of ["0016_security_single_device_admin_limits.sql", "0017_saas_business_subscription_audit_stock_transfer.sql", "0018_database_per_business_tenant_isolation.sql", "0019_tenant_workability_fixes.sql", "0020_developer_role_and_ui_settings.sql", "0021_action_permissions_reports_orders.sql", "0026_barcodes_and_indexes.sql"]) {
         let sql = await fs.readFile(path.join("migrations",filename), "utf8");
         // No legacy tenant data exists in this newly-created database. Skip backfills.
         if (filename.startsWith("0018")) sql = sql.replace(/^UPDATE .*;\s*$/gm, "");

@@ -1,3 +1,4 @@
+import { useAuth } from "@/lib/auth-context";
 import { language as uiLanguage } from "@/lib/language";
 import { t } from "@/lib/language";
 import { useEffect } from "react";
@@ -49,6 +50,7 @@ export default function CustomerFormPage() {
   const params = useParams<{ id?: string }>();
   const isEditing = params.id && params.id !== "new";
   const { toast } = useToast();
+  const { isAdmin } = useAuth();
 
   const { data: customer, isLoading: isLoadingCustomer } = useQuery<Customer>({
     queryKey: ["/api/customers", params.id],
@@ -303,10 +305,11 @@ export default function CustomerFormPage() {
                             step="0.01"
                             placeholder="0.00"
                             data-testid="input-credit-limit"
+                            disabled={!isAdmin}
                             {...field}
                           />
                         </FormControl>
-                        <FormDescription>{t("Montant maximum de crédit autorisé")}</FormDescription>
+                        <FormDescription>{isAdmin ? t("Montant maximum de crédit autorisé") : t("Réservé à l’administrateur")}</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}

@@ -1,3 +1,5 @@
+import { smallestExactQuantity } from "./exact-units.ts";
+
 export type UnitConfigLike = {
   unit?: string | null;
   subUnitName?: string | null;
@@ -104,12 +106,12 @@ export function generateSuggestedMethods(
 
   const suggestions: SuggestedMethod[] = [];
   const addMethod = (methodName: string, factor: number, isDefault = false) => {
-    if (!methodName || factor <= 0) return;
+    if (!methodName || factor <= 0 || smallestExactQuantity(factor) === null) return;
     if (suggestions.some((item) => normalize(item.methodName) === normalize(methodName))) return;
     const prices = factorToPrice(factor);
     suggestions.push({
       methodName,
-      factor: factor.toFixed(4).replace(/\.?0+$/, ''),
+      factor: factor.toFixed(6).replace(/\.?0+$/, ''),
       retailPrice: prices.retailPrice,
       wholesalePrice: prices.wholesalePrice,
       isDefault,

@@ -1,3 +1,4 @@
+import { confirmAction } from "@/lib/confirm-action";
 import { t, enumLabel } from "@/lib/language";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -70,6 +71,7 @@ const pricingMethodSchema = z.object({
 const productFormSchema = z.object({
   name: z.string().trim().min(1, "Product name is required").max(250),
   sku: z.string().trim().min(1, "SKU is required").max(100),
+  barcode: z.string().trim().max(64).optional(),
   category: z.enum(["electrical", "cables", "lighting", "plumbing", "sanitary", "tools", "cement", "steel", "construction", "paint", "adhesives", "other"]),
   variety: z.string().optional(),
   description: z.string().optional(),
@@ -198,11 +200,12 @@ export default function ProductFormPage() {
     },
   });
 
-  const form = useForm<ProductFormData>({
+  const form = useForm<z.input<typeof productFormSchema>, unknown, ProductFormData>({
     resolver: zodResolver(productFormSchema),
     defaultValues: {
       name: "",
       sku: "",
+      barcode: "",
       category: "other",
       variety: "",
       description: "",
@@ -386,6 +389,7 @@ export default function ProductFormPage() {
       form.reset({
         name: product.name,
         sku: product.sku,
+        barcode: product.barcode || "",
         category: product.category === "fruit" || product.category === "vegetable" ? "other" : product.category,
         variety: product.variety || "",
         description: product.description || "",
@@ -466,7 +470,7 @@ export default function ProductFormPage() {
     }
   };
 
-  const syncPricingMethodFactors = (methods: ProductFormData["pricingMethods"]) => {
+  const syncPricingMethodFactors = (methods: z.input<typeof productFormSchema>["pricingMethods"]) => {
     return methods.map((method, index) => {
       const resolvedFactor = getMethodFactor(
         {
@@ -587,7 +591,8 @@ export default function ProductFormPage() {
       setLocation("/products");
     },
     onError: (error: any) => {
-      if (error.message.includes("SKU already exists")) {
+      if (error.code === "DUPLICATE_BARCODE") form.setError("barcode", { message: error.message }, { shouldFocus: true });
+      else if (error.message.includes("SKU already exists")) {
         form.setError("sku", {
           message: t("SKU already exists in this branch. Check archived products or choose a different SKU."),
         }, { shouldFocus: true });
@@ -606,10 +611,15 @@ export default function ProductFormPage() {
       const normalizedData = normalizeProductPayload(data);
       const { pricingMethods, ...productData } = normalizedData;
 
-      const res = await apiRequest("PATCH", `/api/products/${params.id}`, {
+      const save = (confirmUnitChange?: boolean) => apiRequest("PATCH", `/api/products/${params.id}`, {
         ...productData,
         lowStockThreshold: Number(data.lowStockThreshold),
         pricingMethods: syncPricingMethodFactors(pricingMethods),
+        confirmUnitChange,
+      });
+      const res = await save().catch(async (error: Error & { code?: string }) => {
+        if (error.code !== "UNIT_CHANGE" || !await confirmAction(t("Changer l’unité de stock ?"), error.message, t("Changer l’unité"))) throw error;
+        return save(true);
       });
 
       const updatedProduct = await res.json();
@@ -623,6 +633,7 @@ export default function ProductFormPage() {
       setLocation("/products");
     },
     onError: (error: any) => {
+      if (error.code === "DUPLICATE_BARCODE") return form.setError("barcode", { message: error.message }, { shouldFocus: true });
       toast({
         variant: "destructive",
         title: t("Failed to update product"),
@@ -849,6 +860,21 @@ export default function ProductFormPage() {
                       </FormItem>
                     )}
                   />
+
+                  <div className="mt-4"><FormField
+                    control={form.control}
+                    name="barcode"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{t("Code-barres")}</FormLabel>
+                        <FormControl>
+                          <Input inputMode="numeric" autoComplete="off" placeholder={t("Scannez ou saisissez le code (facultatif)")} data-testid="input-barcode" {...field}
+                            onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  /></div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

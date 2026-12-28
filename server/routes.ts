@@ -1305,7 +1305,7 @@ export async function registerRoutes(
     description: optionalText, variety: optionalText, origin: optionalText,
     subUnitName: optionalText, weightUnit: optionalText, imageUrl: optionalText,
     isActive: z.boolean().optional(),
-    name: z.string().trim().min(1).max(250), sku: z.string().trim().min(1).max(100), unit: z.string().trim().min(1).max(80),
+    name: z.string().trim().min(1).max(250), sku: z.string().trim().min(1).max(100), barcode: z.string().trim().max(64).nullable().optional().transform(v => v === undefined ? undefined : v || null), unit: z.string().trim().min(1).max(80),
     retailPrice: productMoney, wholesalePrice: productMoney, costPrice: productMoney,
     subUnitsPerUnit: productQuantity.nullable().optional(), weightPerUnit: productQuantity.nullable().optional(), weightPerSubUnit: productQuantity.nullable().optional(),
     lowStockThreshold: z.number().int().min(0).max(2147483647).optional(),
@@ -1313,6 +1313,8 @@ export async function registerRoutes(
   const productMethodsSchema = z.array(z.object({ methodName: z.string().trim().min(1).max(80), factor: z.coerce.number().finite().min(0.000001).max(99999999), retailPrice: productMoney, wholesalePrice: productMoney, isDefault: z.boolean().optional() })).min(1).max(100).superRefine((methods, ctx) => {
     if (new Set(methods.map(m => m.methodName.toLowerCase())).size !== methods.length || methods.filter(m => m.isDefault).length > 1) ctx.addIssue({ code: 'custom', message: 'Duplicate methods or multiple default methods' });
   });
+  const duplicateBarcode = { code: "DUPLICATE_BARCODE", message: "Ce code-barres est déjà utilisé par un autre article. / This barcode already belongs to another product." };
+  const barcodeTaken = (error: any) => [error, error?.cause].some(e => e?.code === "23505" && /barcode/.test(e.constraint ?? ""));
   type UnitInput = Partial<z.infer<typeof editableProduct>>;
   function unitProblem(product: UnitInput, methods?: z.infer<typeof productMethodsSchema>) {
     const names = inexactMethods((methods ?? []).map(m => ({ methodName: m.methodName, factor: resolveMethodFactorFromProduct(product, m.methodName, m.factor) }))).map(m => m.methodName);
@@ -1383,6 +1385,7 @@ export async function registerRoutes(
       
       res.status(201).json(product);
     } catch (error: any) {
+      if (barcodeTaken(error)) return res.status(409).json(duplicateBarcode);
       if (error.code === "23505" || error.message === "DUPLICATE_PRODUCT_SKU") {
         return res.status(400).json({ message: "SKU already exists" });
       }
@@ -1414,6 +1417,7 @@ export async function registerRoutes(
       await logActivity(req.session.userId, "updated", "product", product.id, product.name, req.ip);
       res.json(product);
     } catch (error: any) {
+      if (barcodeTaken(error)) return res.status(409).json(duplicateBarcode);
       if (error.code === "23505" || error.message === "DUPLICATE_PRODUCT_SKU") return res.status(409).json({ message: "SKU already exists" });
       console.error("Product update failed", error.code || error.name);
       res.status(500).json({ message: "Failed to update product" });

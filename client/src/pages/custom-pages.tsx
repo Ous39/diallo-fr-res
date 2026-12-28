@@ -76,7 +76,7 @@ export default function CustomPagesPage() {
     enabled: isAdmin,
   });
 
-  const form = useForm<CustomPageFormData>({
+  const form = useForm<z.input<typeof customPageSchema>, unknown, CustomPageFormData>({
     resolver: zodResolver(customPageSchema),
     defaultValues: {
       title: "",
