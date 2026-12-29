@@ -67,8 +67,8 @@ function renderHeaderActionInput(input: PageHeaderActionInput | undefined, keyPr
 
 export function PageHeader({ title, description, action, secondaryAction, actions, children }: PageHeaderProps) {
   return (
-    <div className="page-header flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-      <div className="min-w-0 flex-1">
+    <div className="page-header flex min-w-0 flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+      <div className="min-w-0 flex-1 sm:min-w-64">
         <h1 className="break-words text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
         {description && (
           <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{description}</p>

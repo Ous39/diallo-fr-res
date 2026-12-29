@@ -1,3 +1,4 @@
+import { confirmAction } from "@/lib/confirm-action";
 import { t } from "@/lib/language";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -52,9 +53,9 @@ import type { CustomPage } from "@shared/schema";
 import { useAuth } from "@/lib/auth-context";
 
 const customPageSchema = z.object({
-  title: z.string().min(1, "Title is required"),
-  slug: z.string().min(1, "Slug is required").regex(/^[a-z0-9-]+$/, "Slug can only contain lowercase letters, numbers, and hyphens"),
-  content: z.string().min(1, "Content is required"),
+  title: z.string().min(1, t("Title is required")),
+  slug: z.string().min(1, t("Slug is required")).regex(/^[a-z0-9-]+$/, t("Slug can only contain lowercase letters, numbers, and hyphens")),
+  content: z.string().min(1, t("Content is required")),
   icon: z.string().optional(),
   isPublished: z.boolean().default(true),
   showInSidebar: z.boolean().default(true),
@@ -76,7 +77,7 @@ export default function CustomPagesPage() {
     enabled: isAdmin,
   });
 
-  const form = useForm<CustomPageFormData>({
+  const form = useForm<z.input<typeof customPageSchema>, unknown, CustomPageFormData>({
     resolver: zodResolver(customPageSchema),
     defaultValues: {
       title: "",
@@ -98,10 +99,10 @@ export default function CustomPagesPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/custom-pages/all"] });
       setIsDialogOpen(false);
       form.reset();
-      toast({ title: "Page created successfully" });
+      toast({ title: t("Page created successfully") });
     },
     onError: () => {
-      toast({ title: "Failed to create page", variant: "destructive" });
+      toast({ title: t("Failed to create page"), variant: "destructive" });
     },
   });
 
@@ -115,10 +116,10 @@ export default function CustomPagesPage() {
       setIsDialogOpen(false);
       setEditingPage(null);
       form.reset();
-      toast({ title: "Page updated successfully" });
+      toast({ title: t("Page updated successfully") });
     },
     onError: () => {
-      toast({ title: "Failed to update page", variant: "destructive" });
+      toast({ title: t("Failed to update page"), variant: "destructive" });
     },
   });
 
@@ -129,10 +130,10 @@ export default function CustomPagesPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/custom-pages"] });
       queryClient.invalidateQueries({ queryKey: ["/api/custom-pages/all"] });
-      toast({ title: "Page deleted successfully" });
+      toast({ title: t("Page deleted successfully") });
     },
     onError: () => {
-      toast({ title: "Failed to delete page", variant: "destructive" });
+      toast({ title: t("Failed to delete page"), variant: "destructive" });
     },
   });
 
@@ -178,7 +179,7 @@ export default function CustomPagesPage() {
       <div className="p-6">
         <Card>
           <CardContent className="py-8 text-center">
-            <p className="text-muted-foreground">You don't have permission to manage custom pages.</p>
+            <p className="text-muted-foreground">{t("You don't have permission to manage custom pages.")}</p>
           </CardContent>
         </Card>
       </div>
@@ -197,19 +198,19 @@ export default function CustomPagesPage() {
     <div className="p-4 md:p-6 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold" data-testid="text-page-title">Custom Pages</h1>
-          <p className="text-muted-foreground">Create and manage dynamic content pages</p>
+          <h1 className="text-2xl font-bold" data-testid="text-page-title">{t("Custom Pages")}</h1>
+          <p className="text-muted-foreground">{t("Create and manage dynamic content pages")}</p>
         </div>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
             <Button data-testid="button-add-page" onClick={() => { setEditingPage(null); form.reset(); }}>
               <Plus className="h-4 w-4 mr-2" />
-              New Page
+              {t("New Page")}
             </Button>
           </DialogTrigger>
           <DialogContent className="max-w-2xl max-h-[90dvh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>{editingPage ? "Edit Page" : "New Custom Page"}</DialogTitle>
+              <DialogTitle>{editingPage ? t("Edit Page") : t("New Custom Page")}</DialogTitle>
             </DialogHeader>
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -218,10 +219,10 @@ export default function CustomPagesPage() {
                   name="title"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Title</FormLabel>
+                      <FormLabel>{t("Title")}</FormLabel>
                       <FormControl>
                         <Input
-                          placeholder="Page title"
+                          placeholder={t("Page title")}
                           {...field}
                           onChange={(e) => {
                             field.onChange(e);
@@ -241,7 +242,7 @@ export default function CustomPagesPage() {
                   name="slug"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>URL Slug</FormLabel>
+                      <FormLabel>{t("URL Slug")}</FormLabel>
                       <FormControl>
                         <div className="flex items-center gap-2">
                           <span className="text-muted-foreground text-sm">/page/</span>
@@ -249,7 +250,7 @@ export default function CustomPagesPage() {
                         </div>
                       </FormControl>
                       <FormDescription>
-                        The URL path for this page (lowercase, no spaces)
+                        {t("The URL path for this page (lowercase, no spaces)")}
                       </FormDescription>
                       <FormMessage />
                     </FormItem>
@@ -260,16 +261,16 @@ export default function CustomPagesPage() {
                   name="icon"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Icon (Optional)</FormLabel>
+                      <FormLabel>{t("Icon (Optional)")}</FormLabel>
                       <FormControl>
                         <Input
-                          placeholder="Lucide icon name (e.g., 'FileText', 'Info', 'Book')"
+                          placeholder={t("Lucide icon name (e.g., 'FileText', 'Info', 'Book')")}
                           {...field}
                           data-testid="input-icon"
                         />
                       </FormControl>
                       <FormDescription>
-                        Enter a Lucide icon name for the sidebar
+                        {t("Enter a Lucide icon name for the sidebar")}
                       </FormDescription>
                       <FormMessage />
                     </FormItem>
@@ -280,17 +281,17 @@ export default function CustomPagesPage() {
                   name="content"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Content (Markdown)</FormLabel>
+                      <FormLabel>{t("Content (Markdown)")}</FormLabel>
                       <FormControl>
                         <Textarea
-                          placeholder="Enter page content using Markdown..."
+                          placeholder={t("Enter page content using Markdown...")}
                           className="min-h-[200px] font-mono"
                           {...field}
                           data-testid="input-content"
                         />
                       </FormControl>
                       <FormDescription>
-                        Use Markdown for formatting (headings, lists, links, etc.)
+                        {t("Use Markdown for formatting (headings, lists, links, etc.)")}
                       </FormDescription>
                       <FormMessage />
                     </FormItem>
@@ -303,15 +304,16 @@ export default function CustomPagesPage() {
                     render={({ field }) => (
                       <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
                         <div className="space-y-0.5">
-                          <FormLabel>Published</FormLabel>
+                          <FormLabel>{t("Published")}</FormLabel>
                           <FormDescription>
-                            Make this page visible
+                            {t("Make this page visible")}
                           </FormDescription>
                         </div>
                         <FormControl>
                           <Switch
                             checked={field.value}
                             onCheckedChange={field.onChange}
+                            aria-label={t("Published")}
                             data-testid="switch-published"
                           />
                         </FormControl>
@@ -324,15 +326,16 @@ export default function CustomPagesPage() {
                     render={({ field }) => (
                       <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
                         <div className="space-y-0.5">
-                          <FormLabel>Show in Sidebar</FormLabel>
+                          <FormLabel>{t("Show in Sidebar")}</FormLabel>
                           <FormDescription>
-                            Display in navigation
+                            {t("Display in navigation")}
                           </FormDescription>
                         </div>
                         <FormControl>
                           <Switch
                             checked={field.value}
                             onCheckedChange={field.onChange}
+                            aria-label={t("Show in Sidebar")}
                             data-testid="switch-sidebar"
                           />
                         </FormControl>
@@ -345,7 +348,7 @@ export default function CustomPagesPage() {
                   name="sortOrder"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Sort Order</FormLabel>
+                      <FormLabel>{t("Sort Order")}</FormLabel>
                       <FormControl>
                         <Input
                           type="number"
@@ -355,7 +358,7 @@ export default function CustomPagesPage() {
                         />
                       </FormControl>
                       <FormDescription>
-                        Lower numbers appear first in the sidebar
+                        {t("Lower numbers appear first in the sidebar")}
                       </FormDescription>
                       <FormMessage />
                     </FormItem>
@@ -383,7 +386,7 @@ export default function CustomPagesPage() {
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Pages</CardTitle>
+            <CardTitle className="text-sm font-medium">{t("Total Pages")}</CardTitle>
             <FileText className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -392,7 +395,7 @@ export default function CustomPagesPage() {
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Published</CardTitle>
+            <CardTitle className="text-sm font-medium">{t("Published")}</CardTitle>
             <Eye className="h-4 w-4 text-green-500" />
           </CardHeader>
           <CardContent>
@@ -403,7 +406,7 @@ export default function CustomPagesPage() {
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">In Sidebar</CardTitle>
+            <CardTitle className="text-sm font-medium">{t("In Sidebar")}</CardTitle>
             <Menu className="h-4 w-4 text-blue-500" />
           </CardHeader>
           <CardContent>
@@ -419,11 +422,11 @@ export default function CustomPagesPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Title</TableHead>
-                <TableHead>Slug</TableHead>
+                <TableHead>{t("Title")}</TableHead>
+                <TableHead>{t("Slug")}</TableHead>
                 <TableHead>{t("Status")}</TableHead>
-                <TableHead>Sidebar</TableHead>
-                <TableHead>Order</TableHead>
+                <TableHead>{t("Sidebar")}</TableHead>
+                <TableHead>{t("Order")}</TableHead>
                 <TableHead className="text-right">{t("Actions")}</TableHead>
               </TableRow>
             </TableHeader>
@@ -431,7 +434,7 @@ export default function CustomPagesPage() {
               {pages.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
-                    No custom pages created yet
+                    {t("No custom pages created yet")}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -445,26 +448,26 @@ export default function CustomPagesPage() {
                       {page.isPublished ? (
                         <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">
                           <Eye className="h-3 w-3 mr-1" />
-                          Published
+                          {t("Published")}
                         </Badge>
                       ) : (
                         <Badge variant="secondary">
                           <EyeOff className="h-3 w-3 mr-1" />
-                          Draft
+                          {t("Draft")}
                         </Badge>
                       )}
                     </TableCell>
                     <TableCell>
                       {page.showInSidebar ? (
-                        <Badge variant="outline">Visible</Badge>
+                        <Badge variant="outline">{t("Visible")}</Badge>
                       ) : (
-                        <Badge variant="secondary">Hidden</Badge>
+                        <Badge variant="secondary">{t("Hidden")}</Badge>
                       )}
                     </TableCell>
                     <TableCell>{page.sortOrder}</TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-2">
-                        <Button
+                        <Button aria-label={t("Open page")}
                           size="icon"
                           variant="ghost"
                           onClick={() => window.open(`/page/${page.slug}`, "_blank")}
@@ -472,7 +475,7 @@ export default function CustomPagesPage() {
                         >
                           <ExternalLink className="h-4 w-4" />
                         </Button>
-                        <Button
+                        <Button aria-label={t("Edit")}
                           size="icon"
                           variant="ghost"
                           onClick={() => handleEdit(page)}
@@ -480,10 +483,10 @@ export default function CustomPagesPage() {
                         >
                           <Edit className="h-4 w-4" />
                         </Button>
-                        <Button
+                        <Button aria-label={t("Delete")}
                           size="icon"
                           variant="ghost"
-                          onClick={() => deleteMutation.mutate(page.id)}
+                          onClick={async () => { if (await confirmAction(t("Supprimer cette page ?"), page.title, t("Supprimer"))) deleteMutation.mutate(page.id); }}
                           disabled={deleteMutation.isPending}
                           data-testid={`button-delete-${page.id}`}
                         >

@@ -1,3 +1,4 @@
+import { logoChanged } from "@/components/brand-logo";
 import { CorrectionSettings } from "@/components/correction-settings";
 import { ReceiptDesigner } from "@/components/receipt-designer";
 import { receiptStyle } from "@shared/receipt-content";
@@ -238,6 +239,7 @@ export default function SettingsPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/settings"] });
+      logoChanged();
       toast({ title: t("Receipt settings saved") });
     },
     onError: (error: any) => {
@@ -324,7 +326,7 @@ export default function SettingsPage() {
                 </div>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="email">E-mail</Label>
+                <Label htmlFor="email">{t("E-mail")}</Label>
                 <Input
                   id="email"
                   type="email"
@@ -490,6 +492,7 @@ export default function SettingsPage() {
                   </p>
                 </div>
                 <Switch
+                  aria-label={t("Dark mode")}
                   checked={theme === "dark"}
                   onCheckedChange={(checked) => setTheme(checked ? "dark" : "light")}
                   data-testid="switch-dark-mode"
@@ -504,11 +507,11 @@ export default function SettingsPage() {
 
             <CardHeader>
               <CardTitle>{fr?"Reçus et factures":"Receipts and invoices"}</CardTitle>
-              <CardDescription>{fr?"Le logo apparaît sur les reçus, les PDF, la boutique et les bons partagés.":"Your logo appears on receipts, PDFs, the storefront and shared tickets."}</CardDescription>
+              <CardDescription>{fr?"Le logo apparaît dans toute l’application : connexion, menu, onglet, icône installée, boutique, reçus et PDF.":"Your logo appears across the whole system: sign-in, menu, browser tab, installed icon, shop, receipts and PDFs."}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-5 px-3 sm:px-6">
               <div className="grid gap-4 rounded-xl border bg-muted/30 p-4 sm:grid-cols-[96px_minmax(0,1fr)]">
-                <img src={businessReceiptData.business_logo || "/logo.png"} alt="Logo" className="h-24 w-24 rounded-xl border bg-white object-contain p-2"/>
+                <img src={businessReceiptData.business_logo || "/logo.png"} alt={t("Logo")} className="h-24 w-24 rounded-xl border bg-white object-contain p-2"/>
                 <div className="grid min-w-0 gap-2">
                   <Label htmlFor="business-logo">{fr?"Logo de la boutique":"Shop logo"}</Label>
                   <Input id="business-logo" type="file" accept="image/png,image/jpeg,image/webp" disabled={preparingLogo || saveBusinessReceiptMutation.isPending}
@@ -561,7 +564,7 @@ export default function SettingsPage() {
                   <Input value={businessReceiptData.business_phone_secondary} onChange={(e) => setBusinessReceiptData({ ...businessReceiptData, business_phone_secondary: e.target.value })} />
                 </div>
                 <div className="space-y-2">
-                  <Label>E-mail</Label>
+                  <Label>{t("E-mail")}</Label>
                   <Input value={businessReceiptData.business_email} onChange={(e) => setBusinessReceiptData({ ...businessReceiptData, business_email: e.target.value })} />
                 </div>
                 <div className="space-y-2">
@@ -596,9 +599,9 @@ export default function SettingsPage() {
       <Dialog open={setupDialogOpen} onOpenChange={setSetupDialogOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Setup Two-Factor Authentication</DialogTitle>
+            <DialogTitle>{t("Setup Two-Factor Authentication")}</DialogTitle>
             <DialogDescription>
-              Scan the QR code with your authenticator app (Google Authenticator, Authy, etc.)
+              {t("Scan the QR code with your authenticator app (Google Authenticator, Authy, etc.)")}
             </DialogDescription>
           </DialogHeader>
 
@@ -607,13 +610,13 @@ export default function SettingsPage() {
               <div className="flex justify-center">
                 <img
                   src={setupData.qrCodeUrl}
-                  alt="2FA QR Code"
+                  alt={t("2FA QR Code")}
                   className="w-48 h-48 border rounded-lg"
                 />
               </div>
 
               <div className="space-y-2">
-                <Label className="text-sm">Manual Entry Code</Label>
+                <Label className="text-sm">{t("Manual Entry Code")}</Label>
                 <code className="block p-2 bg-muted rounded text-center text-sm font-mono break-all">
                   {setupData.secret}
                 </code>
@@ -621,15 +624,15 @@ export default function SettingsPage() {
 
               <Alert>
                 <AlertTriangle className="h-4 w-4" />
-                <AlertTitle>Save your backup codes</AlertTitle>
+                <AlertTitle>{t("Save your backup codes")}</AlertTitle>
                 <AlertDescription>
-                  Store these codes in a safe place. You can use them to access your account if you lose your authenticator.
+                  {t("Store these codes in a safe place. You can use them to access your account if you lose your authenticator.")}
                 </AlertDescription>
               </Alert>
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <Label className="text-sm">Backup Codes</Label>
+                  <Label className="text-sm">{t("Backup Codes")}</Label>
                   <Button
                     variant="ghost"
                     size="sm"
@@ -638,12 +641,12 @@ export default function SettingsPage() {
                     {copiedCodes ? (
                       <>
                         <Check className="h-4 w-4 mr-1" />
-                        Copied
+                        {t("Copied")}
                       </>
                     ) : (
                       <>
                         <Copy className="h-4 w-4 mr-1" />
-                        Copy All
+                        {t("Copy All")}
                       </>
                     )}
                   </Button>
@@ -660,7 +663,7 @@ export default function SettingsPage() {
               <Separator />
 
               <div className="space-y-2">
-                <Label>Enter code from authenticator</Label>
+                <Label>{t("Enter code from authenticator")}</Label>
                 <div className="flex justify-center">
                   <InputOTP
                     maxLength={6}
@@ -692,7 +695,7 @@ export default function SettingsPage() {
               {verify2FAMutation.isPending && (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               )}
-              Verify & Enable
+              {t("Verify & Enable")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -701,15 +704,15 @@ export default function SettingsPage() {
       <Dialog open={disableDialogOpen} onOpenChange={setDisableDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Disable Two-Factor Authentication</DialogTitle>
+            <DialogTitle>{t("Disable Two-Factor Authentication")}</DialogTitle>
             <DialogDescription>
-              Enter your password and a verification code to disable 2FA
+              {t("Enter your password and a verification code to disable 2FA")}
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="disable-password">Mot de passe</Label>
+              <Label htmlFor="disable-password">{t("Mot de passe")}</Label>
               <Input
                 id="disable-password"
                 type="password"
@@ -720,7 +723,7 @@ export default function SettingsPage() {
             </div>
 
             <div className="space-y-2">
-              <Label>Verification Code</Label>
+              <Label>{t("Verification Code")}</Label>
               <div className="flex justify-center">
                 <InputOTP
                   maxLength={6}

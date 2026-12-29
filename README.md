@@ -1,4 +1,41 @@
-# Diallo & Frères POS 1.0.0-rc.14
+# Diallo & Frères POS 1.0.0-rc.16
+
+How it works: [ARCHITECTURE.md](ARCHITECTURE.md). What was checked and fixed: [AUDIT.md](AUDIT.md).
+
+## Update an existing installation (PowerShell)
+
+Close the POS on every device first. Your database, uploads and `.env` are kept.
+
+```powershell
+npm.cmd run stop:local
+npm.cmd ci --include=dev
+npm.cmd run db:upgrade
+npm.cmd run build
+```
+
+`db:upgrade` saves a verified backup in `backups/` and stops if it cannot. It then adds the barcode column and indexes; it changes no existing data. Start with **Start POS.cmd**. Everyone signs in again once.
+
+## Checkout
+
+Tap items or scan barcodes: a USB scanner that types and sends Enter works from any field. Add a barcode in Products → Edit.
+
+| Key | Action |
+|---|---|
+| F2 | Search |
+| F4 | Customer |
+| F8 | Hold the cart |
+| F9 | Confirm |
+
+Carts on hold stay on that device for that user and branch. They do not reserve stock. Prices are read again when you resume.
+
+## Integration tests
+
+They create and delete their own database and refuse any other. Point them at a **local** PostgreSQL role that may create databases:
+
+```powershell
+$env:TEST_ADMIN_DATABASE_URL="postgresql://tester:PASSWORD@127.0.0.1:5542/postgres"
+npm.cmd run test:integration
+```
 
 ## Choose a receipt design
 
@@ -6,7 +43,7 @@ Admins and Backdesk can open **Settings → Receipts** or **Paramètres → Reç
 
 A fully paid sale displays **Receipt**. A sale with a balance displays **Invoice**. An order awaiting checkout prints an **Order ticket**. Payment updates keep the original sale number and order reference so existing QR codes still work.
 
-On a phone, swipe the category row or open the list button beside it. The cart sits above the main navigation. If you leave through the bottom bar with unsaved items, the POS asks for confirmation.
+On a phone, swipe the category row or open the list button beside it. The cart sits above the main navigation. If you leave with an unfinished cart, it is kept on hold.
 
 ## Phase 1
 
@@ -79,7 +116,7 @@ See [the RC2 upgrade and verification notes](docs/RELEASE-1.0.0-RC2.md). This lo
 
 For an existing RC1 test installation, preserve your settings and uploads. Run `npm run dev` and open [staff sign-in](http://127.0.0.1:5020/staff) on the default port. The public storefront uses [the shop page](http://127.0.0.1:5020/shop). Keep your live data separate. Never run the initialization steps below against a populated database.
 
-This OceanBrown client edition is based on the supplied Jallow’s Fruits baseline commit 938a353. The logo is a placeholder. English and French localization remains partial. Complete the [acceptance checklist](ACCEPTANCE.md) before considering live use.
+This OceanBrown client edition is based on the supplied Jallow’s Fruits baseline commit 938a353. The logo is a placeholder. Complete the [acceptance checklist](ACCEPTANCE.md) before considering live use.
 
 ## Windows local installation (Node.js 22 + Docker Desktop)
 
@@ -106,7 +143,7 @@ Wait until the DB is healthy before running setup. Open http://127.0.0.1:5020/st
 
 ## Upgrading an existing installation
 
-Before starting this version on an existing database, apply `migrations/0024_sale_cancellation.sql` once. It adds a nullable cancellation timestamp and preserves historical amounts. Check `/readyz` after restarting.
+Run `npm run db:upgrade` (see the top of this page). Check `/readyz` after restarting.
 
 Admins can switch sale and order editing and cancellation on or off independently in Settings → Preferences. Turning a switch off keeps its time limit. Turning it on again uses the original creation time. These controls apply to all branches and administrators. The default is one hour from creation for each action. The POS retains cancelled invoices for audit. It excludes them from active sales and invoice balances. Paid, partially paid and order-linked sales cannot be cancelled. Sales with incomplete batch allocations or a closed settlement need review. Use the transaction controls for corrections. The corresponding Back Desk tables are available for inspection.
 
@@ -124,18 +161,14 @@ Run `npm test`, `npm run check` and `npm run build`. The type check includes str
 
 ## Historical features
 
-### Version 3## Version 3 — bilingual visual checkout
+### Version 3 — bilingual visual checkout
 
-Use the **English / Français** selector on the sign-in screen or application header. English is the default on a new browser. The selection is stored in that browser. Changing language reloads the page after confirmation, so finish or cancel an open sale first. The checkout and main navigation support both languages, along with hundreds of shared labels; some inherited detail screens, validations, server messages and printed documents remain untranslated. New sale and order receipts follow the selected English or French language. Existing business descriptions and custom receipt footer lines keep their saved text. Product names and customer data are never translated automatically.
+Use the **English / Français** selector on the sign-in screen or application header. French is the default on a new browser. The selection is stored in that browser. Changing language reloads the page after confirmation, so finish or cancel an open sale first. The checkout and main navigation support both languages, along with hundreds of shared labels; some inherited detail screens, validations, server messages and printed documents remain untranslated. New sale and order receipts follow the selected English or French language. Existing business descriptions and custom receipt footer lines keep their saved text. Product names and customer data are never translated automatically.
 
-Open Products → Add/Edit product → Product Image to upload a photo (or enter a supported image URL). Photos appear in Sales → New sale. Use the Photos/List switch, category buttons, stock-only filter, favorites (current checkout session), sort by name or retail price, and SKU search. Missing or broken photos fall back to category icons. Product names, prices and stock are still visible. The visual grid shows up to 120 matching products at a time; narrow the search or category for additional products. Barcode scanners configured as keyboard input can enter a registered SKU; the legacy catalogue does not yet provide a separate complete barcode-management module. Wave/Orange Money remain manual payment records.
-
-Browser validation: the actual English and French checkout JavaScript components were exercised with a mock API, including a successful photo, broken-image fallback, favorites, stock-only filtering, list/grid switching, quantity validation, credit-customer requirement and partial-payment submission payload. These tests do not verify the complete app or PostgreSQL. Screenshots are in `design-preview/screenshots/` and use sample prices and illustrative imagery only; they are not actual customer stock records.
+Open Products → Add/Edit product → Product Image to upload a photo (or enter a supported image URL). Photos appear in Sales → New sale. Use the Photos/List switch, category buttons, stock-only filter, favorites (kept on the device), sort by name or retail price, and SKU search. Missing or broken photos fall back to category icons. Product names, prices and stock are still visible. The grid shows 60 products at a time. Wave/Orange Money remain manual payment records.
 
 If you already initialized the V2 database, back it up and use the same dedicated database configuration with V3. Do not re-run setup:local or overwrite your upload directory. For a fresh installation, follow the instructions above. Never point this application at the Jallow's Fruits database.
 
 ### Earlier upgrade notes
 
 See [the V6 pickup upgrade](docs/V6-ORDER-PICKUP-UPGRADE.md), [the audited repair](docs/V6-AUDITED-REPAIR.md) and [RC1](docs/RELEASE-1.0.0-RC1.md) for earlier changes and outstanding acceptance scenarios. Older validation logs and release identifiers apply to those versions only.
-#   d i a l l o - f r - r e s  
- 

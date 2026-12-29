@@ -1,3 +1,4 @@
+import { serverText } from "@/lib/server-text";
 import { preferences } from "@/lib/preferences";
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
 
@@ -98,7 +99,7 @@ async function throwIfResNotOk(res: Response) {
       preferences.removeItem("activeShopId");
     }
 
-    const error = new Error(message) as Error & { status?: number; code?: string };
+    const error = new Error(serverText(message)) as Error & { status?: number; code?: string };
     error.status = res.status;
     error.code = code;
     throw error;

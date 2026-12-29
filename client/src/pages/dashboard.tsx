@@ -1,3 +1,4 @@
+import { serverText } from "@/lib/server-text";
 import {useTransactionPopup} from "@/components/transaction-popup";
 import {useActionAccess} from "@/lib/action-permissions";
 import {useState} from "react";
@@ -190,7 +191,7 @@ export default function DashboardPage(){
         <Panel title={tr("Activité récente","Recent activity")} href="/activity-log" id="link-view-activity">
           {!stats.recentActivity.length&&<p>{tr("Aucune activité","No activity yet")}</p>}
           {stats.recentActivity.slice(0,5).map(a=><div key={a.id} data-testid={"activity-"+a.id}>
-            <span>{a.userName}<small>{enumLabel(a.action)} · {enumLabel(a.entityType)}</small></span>
+            <span>{a.userName}<small>{serverText(a.action)} · {serverText(a.entityType)}</small></span>
             <small>{formatDistanceToNow(new Date(a.createdAt),{addSuffix:true})}</small>
           </div>)}
         </Panel>

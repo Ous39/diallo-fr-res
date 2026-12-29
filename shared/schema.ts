@@ -57,6 +57,8 @@ export const products = pgTable("products", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
   name: text("name").notNull(),
   sku: text("sku").notNull(),
+  // Scanned code. Unique within a branch (migration 0026).
+  barcode: text("barcode"),
   category: productCategoryEnum("category").notNull(),
   variety: text("variety"),
   description: text("description"),

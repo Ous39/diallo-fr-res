@@ -111,6 +111,8 @@ function toNumber(value: unknown, fallback = 0): number {
   return Number.isFinite(num) ? num : fallback;
 }
 
+// Share the invoice discount between its lines, so product totals add up to sales revenue.
+const netLine=sql`${saleItems.totalPrice}::decimal * COALESCE(${sales.total} / NULLIF(${sales.subtotal}, 0), 1)`;
 const activeSale=sql`${sales.cancelledAt} is null`;
 async function enforceWindow(tx:any,createdAt:Date,action:CorrectionKey){
   const [row]=await tx.select({value:settings.value}).from(settings).where(eq(settings.key,policyKey)).for("share");
@@ -348,7 +350,20 @@ class BatchNumberGenerator {
       ? productSku.replace(/[^A-Z0-9]/gi, "").toUpperCase().slice(0, 6)
       : `P${String(productId).padStart(4, "0")}`;
 
-    return `JFB-${productRef}-${yyyy}${mm}${dd}-${hh}${mi}${ss}-${seq}`;
+    return `DF-${productRef}-${yyyy}${mm}${dd}-${hh}${mi}${ss}-${seq}`;
+  }
+}
+
+type InvoiceData = Omit<InsertSale, "invoiceNumber"> & { invoiceNumber: () => string };
+// Draw another number if this one exists. The whole transaction is retried, so stock and money are never half-written.
+async function withFreeInvoiceNumber<T>(next: () => string, run: (invoiceNumber: string) => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try { return await run(next()); }
+    catch (error) {
+      const e = error as { code?: string; constraint?: string; cause?: { code?: string; constraint?: string } };
+      const taken = [e, e.cause].some(x => x?.code === "23505" && /invoice_number/.test(x.constraint ?? ""));
+      if (!taken || attempt >= 8) throw error;
+    }
   }
 }
 
@@ -428,7 +443,7 @@ class ReportService {
     const { startDate, endDate } = this.dateRangeHelper.getDateRange(period);
 
     const salesPeriodConditions = [activeSale,gte(sales.createdAt, startDate), lte(sales.createdAt, endDate)];
-    const customerPeriodConditions = [lte(customers.createdAt, endDate)];
+    const customerPeriodConditions = [eq(customers.isSystem, false), lte(customers.createdAt, endDate)];
     if (shopId) {
       salesPeriodConditions.push(eq(sales.shopId, shopId));
       customerPeriodConditions.push(eq(customers.shopId, shopId));
@@ -470,14 +485,14 @@ class ReportService {
         .select({
           name: products.name,
           quantity: sql<number>`COALESCE(SUM(${saleItems.quantity}::decimal), 0)`,
-          revenue: sql<string>`COALESCE(SUM(${saleItems.totalPrice}::decimal), 0)`,
+          revenue: sql<string>`ROUND(COALESCE(SUM(${netLine}), 0), 2)`,
         })
         .from(saleItems)
         .innerJoin(sales, eq(saleItems.saleId, sales.id))
         .innerJoin(products, eq(saleItems.productId, products.id))
         .where(and(...salesPeriodConditions))
         .groupBy(products.id, products.name)
-        .orderBy(sql`SUM(${saleItems.totalPrice}::decimal) DESC`)
+        .orderBy(sql`SUM(${netLine}) DESC`)
         .limit(10);
 
       const topCustomersResult = await this.db
@@ -752,13 +767,13 @@ class ReportService {
         this.db.select({
           id: products.id, name: products.name, sku: products.sku,
           totalSold: sql<string>`SUM(${saleItems.quantity})`,
-          totalRevenue: sql<string>`SUM(${saleItems.totalPrice})`,
+          totalRevenue: sql<string>`ROUND(SUM(${netLine}), 2)`,
           retailPrice: products.retailPrice, stockThreshold: products.lowStockThreshold,
         }).from(saleItems)
           .innerJoin(sales, eq(saleItems.saleId, sales.id))
           .innerJoin(products, eq(products.id, saleItems.productId))
           .where(and(...productSalesConditions))
-          .groupBy(products.id).orderBy(sql`SUM(${saleItems.totalPrice}) DESC`),
+          .groupBy(products.id).orderBy(sql`SUM(${netLine}) DESC`),
         this.db.select({ id: inventoryBatches.productId, remaining: sql<string>`SUM(${inventoryBatches.remainingQuantity})` })
           .from(inventoryBatches).where(shopId ? eq(inventoryBatches.shopId, shopId) : undefined)
           .groupBy(inventoryBatches.productId),
@@ -1095,7 +1110,7 @@ class SettlementService {
     for (const expenseId of expenseIds) {
       try {
         const expense = await this.storage.getExpense(expenseId);
-        if (!expense || expense.isApproved) continue;
+        if (!expense || expense.isApproved || await this.storage.settlementLocks(expense.shopId, expense.createdBy, expense.expenseDate)) continue;
 
         const approvedExpense = await this.storage.approveExpense(expenseId, approvedBy);
         if (approvedExpense) approvedCount++;
@@ -1342,20 +1357,24 @@ export class DatabaseStorage {
   }
 
   async getUserByEmail(email: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.email, email));
-    return user;
+    const wanted = email.trim();
+    // Older accounts may contain capital letters. An exact match wins.
+    const found = await db.select().from(users).where(sql`lower(${users.email}) = lower(${wanted})`).limit(2);
+    return found.find(user => user.email === wanted) ?? found[0];
   }
 
   async createUser(data: InsertUser): Promise<User> {
     const hashedPassword = await bcrypt.hash(data.password, 10);
     const [user] = await db.insert(users).values({
       ...data,
+      email: data.email.trim().toLowerCase(),
       password: hashedPassword,
     }).returning();
     return user;
   }
 
   async updateUser(id: number, data: Partial<InsertUser>): Promise<User | undefined> {
+    if (data.email) data = { ...data, email: data.email.trim().toLowerCase() };
     if (data.password) {
       data.password = await bcrypt.hash(data.password, 10);
     }
@@ -1430,10 +1449,6 @@ export class DatabaseStorage {
     });
   }
 
-  async deleteProduct(id: number): Promise<boolean> {
-    await db.delete(products).where(eq(products.id, id));
-    return true;
-  }
 
   async getProductSalesMethods(productId: number): Promise<any[]> {
     return await db
@@ -1640,14 +1655,6 @@ export class DatabaseStorage {
     return supplier;
   }
 
-  async updateSupplierBalance(id: number, amount: string): Promise<void> {
-    await db.update(suppliers)
-      .set({
-        currentBalance: sql`COALESCE(${suppliers.currentBalance}, 0) + ${amount}::decimal`,
-        updatedAt: new Date(),
-      })
-      .where(eq(suppliers.id, id));
-  }
 
   async deleteSupplier(id: number): Promise<boolean> {
     await db.delete(suppliers).where(eq(suppliers.id, id));
@@ -1753,17 +1760,6 @@ export class DatabaseStorage {
     return true;
   }
 
-  async updateCustomerBalance(id: number, amount: string): Promise<void> {
-    const parsedAmount = Number.parseFloat(String(amount ?? "0"));
-    if (!Number.isFinite(parsedAmount) || parsedAmount === 0) return;
-
-    await db.update(customers)
-      .set({
-        currentBalance: sql`GREATEST(0, ${customers.currentBalance} + ${parsedAmount.toFixed(2)}::decimal)`,
-        updatedAt: new Date(),
-      })
-      .where(eq(customers.id, id));
-  }
 
   // ============================================
   // SALES MANAGEMENT
@@ -1824,8 +1820,9 @@ export class DatabaseStorage {
     }));
   }
 
-  async createSale(data: InsertSale, items: Omit<InsertSaleItem, "saleId">[], initialPayment?: { method: InsertPayment["paymentMethod"]; reference?: string | null; notes?: string | null; recordLedger: boolean }): Promise<Sale> {
-    return this.transactionManager.execute(tx => this.createSaleInTransaction(tx,data,items,initialPayment));
+  async createSale(data: InvoiceData, items: Omit<InsertSaleItem, "saleId">[], initialPayment?: { method: InsertPayment["paymentMethod"]; reference?: string | null; notes?: string | null; recordLedger: boolean }): Promise<Sale> {
+    return withFreeInvoiceNumber(data.invoiceNumber, invoiceNumber =>
+      this.transactionManager.execute(tx => this.createSaleInTransaction(tx,{...data,invoiceNumber},items,initialPayment)));
   }
 
   private async createSaleInTransaction(tx: any, data: InsertSale, items: Omit<InsertSaleItem, "saleId">[], initialPayment?: { method: InsertPayment["paymentMethod"]; reference?: string | null; notes?: string | null; recordLedger: boolean }): Promise<Sale> {
@@ -1864,13 +1861,6 @@ export class DatabaseStorage {
       return sale;
   }
 
-  async updateSale(id: number, data: Partial<InsertSale>): Promise<Sale | undefined> {
-    const [sale] = await db.update(sales)
-      .set({ ...data, updatedAt: new Date() })
-      .where(eq(sales.id, id))
-      .returning();
-    return sale;
-  }
 
   async getSaleItems(saleId: number): Promise<SaleItem[]> {
     return db.select().from(saleItems).where(eq(saleItems.saleId, saleId));
@@ -2014,29 +2004,6 @@ export class DatabaseStorage {
       invoiceNumber: p.invoiceNumber || "",
     }));
   }
-
-  // async createPayment(data: InsertPayment): Promise<Payment> {
-  //   return this.transactionManager.execute(async (tx) => {
-  //     const [payment] = await tx.insert(payments).values(data).returning();
-
-  //     const sale = await this.getSale(data.saleId);
-  //     if (sale) {
-  //       const newAmountPaid = parseFloat(sale.amountPaid) + parseFloat(data.amount);
-  //       const newBalance = parseFloat(sale.total) - newAmountPaid;
-  //       const newStatus = newBalance <= 0 ? "paid" : newBalance < parseFloat(sale.total) ? "partial" : "pending";
-
-  //       await this.updateSale(data.saleId, {
-  //         amountPaid: newAmountPaid.toString(),
-  //         balance: newBalance.toString(),
-  //         paymentStatus: newStatus,
-  //       });
-
-  //       await this.updateCustomerBalance(data.customerId, `-${data.amount}`);
-  //     }
-
-  //     return payment;
-  //   });
-  // }
 
   // ============================================
   // ORDER MANAGEMENT
@@ -2203,8 +2170,8 @@ export class DatabaseStorage {
   }
 
   // Order row, customer credit balance, invoice, inventory deductions and order state share one transaction.
-  async convertOrderToSale(orderId:number, actorId:number, invoiceNumber:string, allowedShopId:number|null, unrestricted:boolean, checkout:{tender:string;method:OrderCheckoutMethod;pickupLater:boolean;expectedBalance:string;reference?:string}) {
-    return db.transaction(async tx=>{
+  async convertOrderToSale(orderId:number, actorId:number, nextInvoiceNumber:()=>string, allowedShopId:number|null, unrestricted:boolean, checkout:{tender:string;method:OrderCheckoutMethod;pickupLater:boolean;expectedBalance:string;reference?:string}) {
+    return withFreeInvoiceNumber(nextInvoiceNumber, invoiceNumber=>db.transaction(async tx=>{
       const [order]=await tx.select().from(orders).where(eq(orders.id,orderId)).for('update');
       if(!order || (!unrestricted && (!allowedShopId || order.shopId!==allowedShopId))) throw new Error('ORDER_NOT_FOUND');
       if(!order.shopId) throw new Error('ORDER_BRANCH_REQUIRED');
@@ -2236,7 +2203,7 @@ export class DatabaseStorage {
       const sale=await this.createSaleInTransaction(tx,{invoiceNumber,customerId:order.customerId,subtotal:amount,discount:'0',total:amount,amountPaid:amounts.applied,balance:amounts.balance,paymentStatus:amounts.status,notes:`Converted from order ${order.orderNumber}`,createdBy:actorId,shopId:order.shopId},saleLines,{method:checkout.method,reference:checkout.reference,notes:`Tender ${amounts.tender} XOF; change ${amounts.change} XOF`,recordLedger:true});
       const [updated]=await tx.update(orders).set({saleId:sale.id,status:checkout.pickupLater?'processing':'completed',updatedAt:new Date()}).where(eq(orders.id,orderId)).returning();
       return {order:updated,sale,created:true,change:amounts.change};
-    });
+    }));
   }
 
   // A remaining-balance collection is all-or-nothing. Retries cannot collect twice.
@@ -2274,13 +2241,6 @@ export class DatabaseStorage {
     });
   }
 
-  async updateOrder(id: number, data: Partial<InsertOrder>): Promise<Order | undefined> {
-    const [order] = await db.update(orders)
-      .set({ ...data, updatedAt: new Date() })
-      .where(eq(orders.id, id))
-      .returning();
-    return order;
-  }
 
   async getOrderWithDetails(id: number): Promise<(Order & { items: (OrderItem & {productName:string|null; productSku:string|null})[]; customerName: string; customerType: string;customerPhone:string|null;amountPaid:string|null;balance:string|null;invoiceNumber:string|null }) | undefined> {
     const [result] = await db
@@ -2313,12 +2273,6 @@ export class DatabaseStorage {
     return db.select().from(orderItems).where(eq(orderItems.orderId, orderId));
   }
 
-  async updateOrderItems(orderId: number, items: InsertOrderItem[]): Promise<void> {
-    await db.delete(orderItems).where(eq(orderItems.orderId, orderId));
-    for (const item of items) {
-      await db.insert(orderItems).values({ ...item, orderId });
-    }
-  }
 
   // ============================================
   // NOTIFICATION MANAGEMENT
@@ -2612,6 +2566,18 @@ export class DatabaseStorage {
       .orderBy(desc(expenses.expenseDate));
   }
 
+  /** An approved settlement freezes the cash records it was based on. */
+  async settlementLocks(shopId: number | null, userId: number | null, day: Date): Promise<boolean> {
+    if (!shopId) return false;
+    const date = new Date(day).toISOString().slice(0, 10);
+    const [locked] = await db.select({ id: cashSettlements.id }).from(cashSettlements).where(and(
+      eq(cashSettlements.shopId, shopId), eq(cashSettlements.lockedPeriod, true),
+      or(sql`${cashSettlements.userId} is null`, eq(cashSettlements.userId, userId ?? -1)),
+      sql`${date}::date between ${cashSettlements.periodFrom}::date and ${cashSettlements.periodTo}::date`,
+    )).limit(1);
+    return !!locked;
+  }
+
   async createExpense(data: InsertExpense): Promise<Expense> {
     const [expense] = await db.insert(expenses).values(data).returning();
     return expense;
@@ -2653,8 +2619,8 @@ export class DatabaseStorage {
     const shopId = options?.shopId;
     const totalSalesResult = shopId ? await db.select({ count: sql<number>`COUNT(*)` }).from(sales).where(and(activeSale,eq(sales.shopId, shopId))) : await db.select({ count: sql<number>`COUNT(*)` }).from(sales).where(activeSale);
     const totalRevenueResult = shopId ? await db.select({ total: sql<string>`COALESCE(SUM(${sales.total}), 0)` }).from(sales).where(and(activeSale,eq(sales.shopId, shopId))) : await db.select({ total: sql<string>`COALESCE(SUM(${sales.total}), 0)` }).from(sales).where(activeSale);
-    const totalCustomersResult = shopId ? await db.select({ count: sql<number>`COUNT(*)` }).from(customers).where(eq(customers.shopId, shopId)) : await db.select({ count: sql<number>`COUNT(*)` }).from(customers);
-    const totalProductsResult = shopId ? await db.select({ count: sql<number>`COUNT(*)` }).from(products).where(eq(products.shopId, shopId)) : await db.select({ count: sql<number>`COUNT(*)` }).from(products);
+    const totalCustomersResult = shopId ? await db.select({ count: sql<number>`COUNT(*)` }).from(customers).where(and(eq(customers.isSystem, false), eq(customers.shopId, shopId))) : await db.select({ count: sql<number>`COUNT(*)` }).from(customers).where(eq(customers.isSystem, false));
+    const totalProductsResult = shopId ? await db.select({ count: sql<number>`COUNT(*)` }).from(products).where(and(eq(products.isActive, true), eq(products.shopId, shopId))) : await db.select({ count: sql<number>`COUNT(*)` }).from(products).where(eq(products.isActive, true));
 
     const productsList = await this.getAllProducts(shopId);
     const lowStockProducts = productsList.filter((p) => p.isActive && p.currentStock <= p.lowStockThreshold).length;
@@ -2841,7 +2807,7 @@ export class DatabaseStorage {
     return appointment;
   }
 
-  async getAllAppointments(): Promise<(Appointment & { customerName?: string; assignedToName?: string })[]> {
+  async getAllAppointments(shopId?: number): Promise<(Appointment & { customerName?: string; assignedToName?: string })[]> {
     const result = await db
       .select({
         appointment: appointments,
@@ -2852,6 +2818,7 @@ export class DatabaseStorage {
       .from(appointments)
       .leftJoin(customers, eq(appointments.customerId, customers.id))
       .leftJoin(users, eq(appointments.assignedTo, users.id))
+      .where(shopId ? sql`coalesce(${customers.shopId}, (select author.shop_id from users author where author.id = ${appointments.createdBy})) = ${shopId}` : undefined)
       .orderBy(desc(appointments.startTime));
 
     return result.map((r) => ({
@@ -3886,18 +3853,6 @@ export class DatabaseStorage {
 
   async getSettlementHistoryByUser(userId: number): Promise<SettlementHistory[]> {
     return db.select().from(settlementHistory).where(eq(settlementHistory.userId, userId)).orderBy(desc(settlementHistory.settlementDate));
-  }
-
-  // ============================================
-  // INVENTORY BATCH PAYMENTS
-  // ============================================
-  
-  async updateInventoryBatchPayment(batchId: number, amountPaid: string, paymentStatus: "paid" | "credit" | "partial"): Promise<InventoryBatch | undefined> {
-    const [updated] = await db.update(inventoryBatches)
-      .set({ amountPaid, paymentStatus })
-      .where(eq(inventoryBatches.id, batchId))
-      .returning();
-    return updated;
   }
 
   // ============================================

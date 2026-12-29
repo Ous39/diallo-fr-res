@@ -1,9 +1,17 @@
+import { frenchLabels } from "@/lib/french-labels";
 import { preferences } from "@/lib/preferences";
 import { setDefaultOptions } from "date-fns";
 import { fr as french, enGB } from "date-fns/locale";
 import { extraFrench } from "./interface-labels";
-export const language: 'en'|'fr' = (preferences.getItem("diallo-language") ?? new URLSearchParams(location.search).get("lang"))==="fr"?'fr':'en';
+export const language: 'en'|'fr' = // The shop works in French unless this device chose English.
+  (preferences.getItem("diallo-language") ?? new URLSearchParams(location.search).get("lang"))==="en"?'en':'fr';
 const en:Record<string,string>={
+  "Code-barres":"Barcode",
+  "Utilisez au moins 8 caractères":"Use at least 8 characters",
+  "Scannez ou saisissez le code (facultatif)":"Scan or type the code (optional)",
+  "Changer l’unité de stock ?":"Change the stock unit?",
+  "Changer l’unité":"Change unit",
+  "Réservé à l’administrateur":"Administrator only",
   "Nouveau lot":"New batch",
   "Choisir un lot":"Select batch",
   "Facultatif":"Optional",
@@ -18,8 +26,8 @@ const en:Record<string,string>={
   "Adresse non renseignée":"No address provided",
   "En retard":"Overdue",
   "Meilleure boutique":"Top branch",
-  "Chiffre d’affaires moins dépenses, avant le coût des marchandises.":"Revenue less expenses, before cost of goods.",
-  "CA − dépenses":"Revenue − expenses",
+  "Chiffre d’affaires moins le coût des marchandises et les dépenses approuvées.":"Revenue less cost of goods and approved expenses.",
+  "Résultat brut":"Gross result",
   "Boutiques sélectionnées":"Selected branches",
   "ventes sur la période":"sales in this period",
   "actives":"active",
@@ -37,7 +45,7 @@ const en:Record<string,string>={
   "Réinitialiser":"Reset",
   "Fournisseur à payer":"Supplier to pay",
   "Utilisateurs affectés":"Assigned users",
-  "CA − dépenses (hors coût du stock)":"Revenue − expenses (before cost of goods)",
+  "CA − coût des marchandises − dépenses":"Revenue − cost of goods − expenses",
   "Visible dans la boutique en ligne":"Visible in the online store",
   "Le produit reste disponible dans le POS même s’il est masqué du catalogue public.":"The product remains available in the POS even when hidden from the public catalogue.",
   "Choisissez une image JPEG, PNG ou WebP.":"Choose a JPEG, PNG or WebP image.",
@@ -368,7 +376,7 @@ const en:Record<string,string>={
   "Photo du produit": "Product Image",
   "Informations du client": "Customer Information",
   "Nom du client ou de l'entreprise": "Customer / Business Name",
-  "Ex. : Entreprise de construction": "e.g., Banjul Fresh Market",
+  "Ex. : Entreprise de construction": "E.g. Construction company",
   "Coordonnées": "Contact Details",
   "Limite de crédit (FCFA)": "Credit Limit (XOF)",
   "Montant maximum de crédit autorisé": "Maximum outstanding balance allowed",
@@ -406,7 +414,7 @@ const en:Record<string,string>={
   "Développeur": "Developer",
   "Vérification de votre session…": "Checking your session…",
   "Vérification des autorisations…": "Checking permissions…",
-  "Vous n’avez pas l’autorisation de créer une vente.": "You cannot create sales.",
+  "Vous n’avez pas encore l’autorisation de vendre. Demandez-la à un administrateur.": "You cannot sell yet. Ask an administrator for permission.",
   "Le point de vente n’a pas pu être chargé. Actualisez la page.": "Checkout could not load. Refresh the page.",
   "Quincaillerie générale": "General hardware store",
   "Électricité": "Electrical",
@@ -745,7 +753,7 @@ const fr:Record<string,string>={
   "Product Image": "Photo du produit",
   "Customer Information": "Informations du client",
   "Customer / Business Name": "Nom du client ou de l'entreprise",
-  "e.g., Banjul Fresh Market": "Ex. : Entreprise de construction",
+  "E.g. Construction company": "Ex. : Entreprise de construction",
   "Contact Details": "Coordonnées",
   "Phone Number": "Numéro de téléphone",
   "Credit Limit (XOF)": "Limite de crédit (FCFA)",
@@ -785,7 +793,7 @@ const fr:Record<string,string>={
   "Developer": "Développeur",
   "Checking your session…": "Vérification de votre session…",
   "Checking permissions…": "Vérification des autorisations…",
-  "You cannot create sales.": "Vous n’avez pas l’autorisation de créer une vente.",
+  "You cannot sell yet. Ask an administrator for permission.": "Vous n’avez pas encore l’autorisation de vendre. Demandez-la à un administrateur.",
   "Checkout could not load. Refresh the page.": "Le point de vente n’a pas pu être chargé. Actualisez la page.",
   "General hardware store": "Quincaillerie générale",
   "Electrical": "Électricité",
@@ -800,8 +808,9 @@ const fr:Record<string,string>={
   "Paint": "Peinture",
   "Adhesives": "Colles"
 };
-const translated = new Map(Object.entries(language === "fr" ? extraFrench :
-  Object.fromEntries(Object.entries(extraFrench).map(([key, value]) => [value, key]))));
+const pairs = { ...frenchLabels, ...extraFrench };
+const translated = new Map(Object.entries(language === "fr" ? pairs :
+  Object.fromEntries(Object.entries(pairs).map(([key, value]) => [value, key]))));
 for (const [key, value] of Object.entries(language === "fr" ? fr : en)) translated.set(key, value);
 export const t = (s: string) => translated.get(s) ?? s;
 export function enumLabel(value?: string | null) {

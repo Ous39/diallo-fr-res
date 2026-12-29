@@ -1,3 +1,4 @@
+import { t } from "@/lib/language";
 import { useQuery } from "@tanstack/react-query";
 import { useRoute } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -37,9 +38,9 @@ export default function CustomPageView() {
       const response = await fetch(`/api/custom-pages/slug/${slug}`, { credentials: "include" });
       if (!response.ok) {
         if (response.status === 404) {
-          throw new Error("Page not found");
+          throw new Error(t("Page not found"));
         }
-        throw new Error("Failed to fetch page");
+        throw new Error(t("Failed to fetch page"));
       }
       return response.json();
     },
@@ -54,8 +55,8 @@ export default function CustomPageView() {
     return (
       <div className="p-6">
         <EmptyState
-          title="Page not found"
-          description="The page you're looking for does not exist, or it may have been removed."
+          title={t("Page not found")}
+          description={t("The page you're looking for does not exist, or it may have been removed.")}
           icon={<FileQuestion className="h-7 w-7" />}
         />
       </div>

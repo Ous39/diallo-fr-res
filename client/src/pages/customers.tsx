@@ -57,11 +57,11 @@ export default function CustomersPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/customers"] });
-      toast({ title: "Customer deleted successfully" });
+      toast({ title: t("Customer deleted successfully") });
       setDeleteId(null);
     },
     onError: () => {
-      toast({ variant: "destructive", title: "Failed to delete customer" });
+      toast({ variant: "destructive", title: t("Failed to delete customer") });
     },
   });
 
@@ -111,7 +111,7 @@ export default function CustomersPage() {
           icon: Plus,
         }}
       />
-      <BackDeskModuleTools moduleKey="customers" moduleLabel="Customers" tables={['customers', 'customer_custom_field_values']} />
+      <BackDeskModuleTools moduleKey="customers" moduleLabel={t("Customers")} tables={['customers', 'customer_custom_field_values']} />
 
       <div className="module-tools flex flex-col sm:flex-row gap-4">
         <div className="relative flex-1">
@@ -125,7 +125,7 @@ export default function CustomersPage() {
           />
         </div>
         <Select value={typeFilter} onValueChange={setTypeFilter}>
-          <SelectTrigger className="w-full sm:w-[180px]" data-testid="select-type-filter">
+          <SelectTrigger aria-label={t("Type de client")} className="w-full sm:w-[180px]" data-testid="select-type-filter">
             <Filter className="h-4 w-4 mr-2" />
             <SelectValue placeholder={t("Type de client")} />
           </SelectTrigger>
@@ -133,7 +133,7 @@ export default function CustomersPage() {
             <SelectItem value="all">{t("Tous les types")}</SelectItem>
             <SelectItem value="retail">{t("Détail")}</SelectItem>
             <SelectItem value="wholesale">{t("Gros")}</SelectItem>
-            <SelectItem value="restaurant">Restaurant</SelectItem>
+            <SelectItem value="restaurant">{t("Restaurant")}</SelectItem>
             <SelectItem value="hotel">{t("Hotel")}</SelectItem>
             <SelectItem value="other">{t("Autre")}</SelectItem>
           </SelectContent>
@@ -178,8 +178,8 @@ export default function CustomersPage() {
                 onClick={() => setLocation(`/customers/${customer.id}`)}
                 data-testid={`customer-card-${customer.id}`}
               >
-                <CardContent className="p-6">
-                  <div className="flex items-start justify-between mb-4">
+                <CardContent className="customer-row p-6">
+                  <div className="customer-name flex items-start justify-between mb-4">
                     <div>
                       <h3 className="font-semibold break-words">{customer.name}</h3>
                       {customer.contactPerson && (
@@ -194,7 +194,7 @@ export default function CustomersPage() {
                     </Badge>
                   </div>
 
-                  <div className="space-y-2 text-sm">
+                  <div className="customer-contact space-y-2 text-sm">
                     <div className="flex items-center gap-2 text-muted-foreground">
                       <Phone className="h-4 w-4" />
                       {customer.phone}
@@ -207,7 +207,7 @@ export default function CustomersPage() {
                     )}
                   </div>
 
-                  <div className="mt-4 pt-4 border-t flex items-center justify-between">
+                  <div className="customer-balance mt-4 pt-4 border-t flex items-center justify-between">
                     <div>
                       <p className="text-xs text-muted-foreground">{t("Solde")}</p>
                       <p className={`text-sm font-medium ${
@@ -249,9 +249,9 @@ export default function CustomersPage() {
       <AlertDialog open={deleteId !== null} onOpenChange={() => setDeleteId(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Customer</AlertDialogTitle>
+            <AlertDialogTitle>{t("Delete Customer")}</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete this customer? This action cannot be undone.
+              {t("Are you sure you want to delete this customer? This action cannot be undone.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

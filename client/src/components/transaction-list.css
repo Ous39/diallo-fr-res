@@ -251,6 +251,8 @@ button.tx-metric[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--tone)}
 }
 
 @media screen and (max-height:700px){
+  /* Small phones with the branch bar: keep the page buttons above the navigation. */
+  .app-main>.tx-list .tx-records{min-height:84px}
   @container transactions (width < 810px){
     .tx-list .tx-metric{padding:4px 8px;min-height:44px}
     .tx-list .tx-icon{display:none}

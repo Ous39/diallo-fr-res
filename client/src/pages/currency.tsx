@@ -1,7 +1,7 @@
 import { t } from "@/lib/language";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { RefreshCw, CircleDollarSign, TrendingUp, Clock, Pencil, Check, X, Save } from "lucide-react";
+import { CircleDollarSign, TrendingUp, Clock, Pencil, Check, X, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -20,11 +20,11 @@ import { format } from "date-fns";
 import type { CurrencyRate } from "@shared/schema";
 
 const currencies = [
-  { code: "USD", name: "US Dollar", symbol: "$" },
-  { code: "EUR", name: "Euro", symbol: "€" },
-  { code: "GBP", name: "British Pound", symbol: "£" },
-  { code: "GMD", name: "Dalasi gambien", symbol: "D" },
-  { code: "NGN", name: "Nigerian Naira", symbol: "₦" },
+  { code: "USD", name: t("US Dollar"), symbol: "$" },
+  { code: "EUR", name: t("Euro"), symbol: "€" },
+  { code: "GBP", name: t("British Pound"), symbol: "£" },
+  { code: "GMD", name: t("Dalasi gambien"), symbol: "D" },
+  { code: "NGN", name: t("Nigerian Naira"), symbol: "₦" },
 ];
 
 export default function CurrencyPage() {
@@ -38,26 +38,12 @@ export default function CurrencyPage() {
     queryKey: ["/api/currency-rates"],
   });
 
-  const refreshMutation = useMutation({
-    mutationFn: async () => {
-      const res = await apiRequest("POST", "/api/currency-rates/refresh");
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/currency-rates"] });
-      toast({ title: t("Exchange rates updated") });
-    },
-    onError: () => {
-      toast({ variant: "destructive", title: t("Failed to update rates") });
-    },
-  });
-
   const updateRateMutation = useMutation({
     mutationFn: async ({ currency, rate }: { currency: string; rate: string }) => {
       const res = await apiRequest("PUT", `/api/currency-rates/${currency}`, { rate });
       if (!res.ok) {
         const error = await res.json();
-        throw new Error(error.message || "Failed to update rate");
+        throw new Error(error.message || t("Failed to update rate"));
       }
       return res.json();
     },
@@ -68,7 +54,7 @@ export default function CurrencyPage() {
       toast({ title: t("Exchange rate updated successfully") });
     },
     onError: (error: Error) => {
-      toast({ variant: "destructive", title: error.message || "Failed to update rate" });
+      toast({ variant: "destructive", title: error.message || t("Failed to update rate") });
     },
   });
 
@@ -109,20 +95,10 @@ export default function CurrencyPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Devises"
+        title={t("Devises")}
         description={t("Exchange rates and currency converter (XOF base)")}
       >
-        <Button
-          variant="outline"
-          onClick={() => refreshMutation.mutate()}
-          disabled={refreshMutation.isPending}
-          data-testid="button-refresh-rates"
-        >
-          <RefreshCw className={`h-4 w-4 mr-2 ${refreshMutation.isPending ? "animate-spin" : ""}`} />
-      <BackDeskModuleTools moduleKey="currency" moduleLabel="Currency" tables={['currency_rates']} />
-
-          {t("Refresh Rates")}
-        </Button>
+        <BackDeskModuleTools moduleKey="currency" moduleLabel={t("Currency")} tables={["currency_rates"]} />
       </PageHeader>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -149,7 +125,7 @@ export default function CurrencyPage() {
               <div className="space-y-2">
                 <label className="text-sm font-medium">{t("From Currency")}</label>
                 <Select value={fromCurrency} onValueChange={setFromCurrency}>
-                  <SelectTrigger data-testid="select-currency">
+                  <SelectTrigger aria-label={t("Currency")} data-testid="select-currency">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -197,7 +173,7 @@ export default function CurrencyPage() {
               {lastUpdated && (
                 <div className="flex items-center gap-1 text-xs text-muted-foreground">
                   <Clock className="h-3 w-3" />
-                  {format(new Date(lastUpdated), "MMM d, h:mm a")}
+                  {format(new Date(lastUpdated), "PPp")}
                 </div>
               )}
             </div>
@@ -243,7 +219,7 @@ export default function CurrencyPage() {
                               autoFocus
                             />
                             <span className="text-sm text-muted-foreground">XOF</span>
-                            <Button
+                            <Button aria-label={t("Save")}
                               size="icon"
                               variant="ghost"
                               onClick={() => handleSaveRate(currency.code)}
@@ -252,7 +228,7 @@ export default function CurrencyPage() {
                             >
                               <Check className="h-4 w-4 text-green-600" />
                             </Button>
-                            <Button
+                            <Button aria-label={t("Cancel")}
                               size="icon"
                               variant="ghost"
                               onClick={handleCancelEdit}
@@ -273,7 +249,7 @@ export default function CurrencyPage() {
                                 <p className="text-muted-foreground">{t("No rate")}</p>
                               )}
                             </div>
-                            <Button
+                            <Button aria-label={t("Edit")}
                               size="icon"
                               variant="ghost"
                               onClick={() => handleEditClick(currency.code, rate)}

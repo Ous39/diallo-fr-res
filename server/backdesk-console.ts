@@ -556,6 +556,9 @@ function buildDeletePlan(tableName: string, existing: Record<string, any>, colum
 }
 
 
+// Stock lives in the batches; products have no quantity column.
+const stockOnHand = "(SELECT COALESCE(SUM(b.remaining_quantity), 0) FROM inventory_batches b WHERE b.product_id = products.id)";
+
 type BackDeskHealthCheck = {
   key: string;
   label: string;
@@ -569,7 +572,8 @@ async function safeScalar<T = any>(query: string, params: any[] = [], fallback: 
     const row = result.rows[0] || {};
     const value = Object.values(row)[0];
     return (value ?? fallback) as T;
-  } catch (_error) {
+  } catch (error) {
+    console.error("Back Desk health query failed", (error as Error).message);
     return fallback;
   }
 }
@@ -578,7 +582,8 @@ async function safeRows<T extends import("pg").QueryResultRow = import("pg").Que
   try {
     const result = await pool.query<T>(query, params);
     return result.rows;
-  } catch (_error) {
+  } catch (error) {
+    console.error("Back Desk health query failed", (error as Error).message);
     return [];
   }
 }
@@ -622,13 +627,13 @@ async function getBackDeskOverview() {
     safeCount("products", "WHERE COALESCE(is_active, true) = true"),
     safeCount("customers"),
     safeCount("sales", "WHERE cancelled_at IS NULL AND balance > 0"),
-    safeCount("orders", "WHERE status NOT IN ('completed', 'cancelled', 'converted')"),
-    safeCount("products", "WHERE COALESCE(stock_quantity, 0) <= COALESCE(low_stock_threshold, 0)"),
-    safeCount("cash_settlements", "WHERE status IN ('draft', 'submitted', 'pending', 'needs_review')"),
+    safeCount("orders", "WHERE status NOT IN ('completed', 'cancelled')"),
+    safeCount("products", `WHERE is_active AND ${stockOnHand} <= COALESCE(low_stock_threshold, 0)`),
+    safeCount("cash_settlements", "WHERE status IN ('draft', 'submitted')"),
     safeCount("back_desk_corrections", "WHERE created_at >= now() - interval '7 days'"),
     safeScalar("SELECT COALESCE(SUM(total), 0)::numeric AS total FROM sales WHERE cancelled_at IS NULL AND created_at::date = CURRENT_DATE", [], "0"),
     safeScalar("SELECT COALESCE(SUM(amount), 0)::numeric AS total FROM payments WHERE created_at::date = CURRENT_DATE", [], "0"),
-    safeCount("follow_ups", "WHERE COALESCE(status, '') NOT IN ('completed', 'cancelled') AND due_date < CURRENT_DATE"),
+    safeCount("follow_ups", "WHERE status = 'pending' AND due_date < CURRENT_DATE"),
   ]);
 
   const tableStats = await Promise.all(
@@ -765,15 +770,15 @@ async function getBackDeskAdvancedInsights() {
     safeCount("sales", "WHERE COALESCE(amount_paid::numeric, 0) > COALESCE(total::numeric, 0) + 0.01 OR COALESCE(balance::numeric, 0) < -0.01"),
     safeScalar("SELECT COUNT(*)::int FROM payments p LEFT JOIN sales s ON s.id = p.sale_id WHERE s.id IS NULL", [], 0),
     safeScalar("SELECT COUNT(*)::int FROM payments p LEFT JOIN customers c ON c.id = p.customer_id WHERE c.id IS NULL", [], 0),
-    safeCount("products", "WHERE COALESCE(stock_quantity, 0) < 0"),
+    safeCount("products", `WHERE ${stockOnHand} < 0`),
     safeCount("inventory_batches", "WHERE COALESCE(remaining_quantity::numeric, 0) < 0 OR COALESCE(quantity::numeric, 0) < 0"),
-    safeScalar("SELECT COUNT(*)::int FROM reserved_inventory ri LEFT JOIN orders o ON o.id = ri.order_id WHERE o.id IS NULL OR o.status IN ('completed', 'cancelled', 'converted')", [], 0),
+    safeScalar("SELECT COUNT(*)::int FROM reserved_inventory ri LEFT JOIN orders o ON o.id = ri.order_id WHERE o.id IS NULL OR o.status IN ('completed', 'cancelled')", [], 0),
     safeCount("inventory_batches", "WHERE expiry_date IS NOT NULL AND expiry_date < now() AND COALESCE(remaining_quantity::numeric, 0) > 0"),
     safeCount("users", "WHERE COALESCE(is_active, false) = false"),
     safeCount("users", "WHERE shop_id IS NULL AND role NOT IN ('back_desk', 'developer')"),
     safeScalar("SELECT COUNT(*)::int FROM settings WHERE key IN ('business_name', 'business_tagline') AND (value IS NULL OR trim(value) = '' OR value ILIKE ('%' || 'Ocean' || 'Brown' || '%'))", [], 0),
-    safeCount("cash_settlements", "WHERE status IN ('submitted', 'needs_review')"),
-    safeCount("expenses", "WHERE status IN ('pending', 'submitted')"),
+    safeCount("cash_settlements", "WHERE status = 'submitted'"),
+    safeCount("expenses", "WHERE NOT is_approved"),
     safeCount("shipments", "WHERE status IN ('delayed', 'customs')"),
   ]);
 
@@ -796,9 +801,8 @@ async function getBackDeskAdvancedInsights() {
 
   const stockWatchlist = await safeRows<{ id: number; name: string; stock_quantity: string; low_stock_threshold: number }>(`
     SELECT id, name, stock_quantity::text, low_stock_threshold
-    FROM products
-    WHERE COALESCE(is_active, true) = true
-      AND COALESCE(stock_quantity, 0) <= COALESCE(low_stock_threshold, 0)
+    FROM (SELECT id, name, is_active, low_stock_threshold, ${stockOnHand} AS stock_quantity FROM products) watched
+    WHERE is_active AND stock_quantity <= COALESCE(low_stock_threshold, 0)
     ORDER BY stock_quantity ASC
     LIMIT 8
   `);

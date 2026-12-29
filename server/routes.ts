@@ -2,6 +2,7 @@ import { parsePolicy, policyKey, defaultPolicy } from "@shared/correction-window
 import { productDirectory, publicOrigin, productionIssues, usableSecret } from "./services/deployment";
 import { receiptStyle, saleDocumentTitle } from "@shared/receipt-content";
 import { whatsappNumber } from "@shared/receipt-sharing";
+import { brandImage, brandManifest, brandVersion, isBrandImage } from "./services/brand-icons";
 import { cleanLogo, logoData, receiptFormat } from "./services/receipt-brand";
 import { posterPage, posterSvg, publicShopUrl } from "./services/shop-poster";
 import { renderShopPosterPng } from "./services/receiptRenderer";
@@ -35,11 +36,13 @@ import path from "path";
 import { generateReportPDF } from "./services/pdfGenerator";
 import { caption, csvTables, reportTables, settlementTables } from "./services/report-export";
 import { receiptMessage, type ReceiptData } from "./services/receipt-layout";
-import { generateReceiptImage, generateReceiptPDF, renderReceiptHTML } from "./services/receiptRenderer";
+import { generateReceiptImage, generateReceiptPDF, missingReceiptPage, renderReceiptHTML } from "./services/receiptRenderer";
 import { sendWhatsAppReceipt } from "./services/whatsapp";
 import { resolveMethodFactorFromProduct } from "@shared/unit-config";
 import { isAdminLikeRole, isBackDeskRole, isDeveloperRole, canRoleAssignTarget, canUserManageTarget, filterVisibleUsersForRole, getBackDeskAccessibleModules } from "./backdesk";
 import { registerBackDeskConsoleRoutes } from "./backdesk-console";
+import { inexactMethods } from "@shared/exact-units";
+import { loginDelay, loginFailed, loginSucceeded } from "./services/login-guard";
 
 declare module "express-session" {
   interface SessionData {
@@ -50,6 +53,7 @@ declare module "express-session" {
     };
     pendingTwoFactor?: {
       expiresAt: number;
+      failures?: number;
       userId: number;
       email: string;
     };
@@ -271,40 +275,29 @@ function normalizePagePermissionEntries(permissions: unknown): { pagePath: strin
   return Array.from(seen.entries()).map(([pagePath, canAccess]) => ({ pagePath, canAccess }));
 }
 
+const unknownAccountHash = bcrypt.hashSync(crypto.randomBytes(16).toString("hex"), 10);
+
+// PostgreSQL refuses to delete a row that other records still reference.
+function hasHistory(error: unknown) {
+  const e = error as { code?: string; cause?: { code?: string } };
+  return e?.code === "23503" || e?.cause?.code === "23503";
+}
+
 function generateInvoiceNumber(): string {
   const date = new Date();
   const year = date.getFullYear().toString().slice(-2);
   const month = (date.getMonth() + 1).toString().padStart(2, "0");
-  const random = Math.floor(Math.random() * 10000).toString().padStart(4, "0");
-  return `INV-${year}${month}-${random}`;
+  // Six digits, and the storage layer draws again if a number is already taken.
+  return `INV-${year}${month}-${crypto.randomInt(1_000_000).toString().padStart(6, "0")}`;
 }
 
-function generateOrderNumber(): string {
-  const date = new Date();
-  const year = date.getFullYear().toString().slice(-2);
-  const month = (date.getMonth() + 1).toString().padStart(2, "0");
-  const random = Math.floor(Math.random() * 10000).toString().padStart(4, "0");
-  return `ORD-${year}${month}-${random}`;
-}
+// Backup codes open an account, so only their fingerprint is kept.
+const hashBackupCode = (code: string) => crypto.createHash("sha256").update(code.trim().toUpperCase()).digest("hex");
 
 // Helper function to remove sensitive fields from user objects
 function sanitizeUser(user: any) {
   const { password, twoFactorSecret, twoFactorBackupCodes, ...sanitized } = user;
   return sanitized;
-}
-
-// Helper function to calculate payment status
-function calculatePaymentStatus(
-  total: number,
-  amountPaid: number,
-  balance: number
-): "pending" | "partial" | "paid" {
-  if (balance <= 0) {
-    return "paid"; // Fully paid (or overpaid)
-  } else if (amountPaid > 0) {
-    return "partial"; // Partially paid
-  }
-  return "pending"; // No payment made
 }
 
 // Helper function to create notifications - ADDED THIS FUNCTION
@@ -354,127 +347,6 @@ function safeMoney(value: unknown): number {
 function formatMoney(value: unknown): string {
   return safeMoney(value).toFixed(2);
 }
-
-// Helper function to generate professional batch number
-function generateBatchNumber(productId: number): string {
-  const date = new Date();
-  const year = date.getFullYear().toString();
-  const month = (date.getMonth() + 1).toString().padStart(2, "0");
-  const day = date.getDate().toString().padStart(2, "0");
-
-  // Get random sequence (3 digits)
-  const random = Math.floor(Math.random() * 1000).toString().padStart(3, "0");
-
-  // Format: BATCH-PRODID-YYYYMMDD-XXX (e.g., BATCH-123-20250202-042)
-  return `BATCH-${productId}-${year}${month}${day}-${random}`;
-}
-
-// Helper function to reserve inventory for an order
-const SALES_METHOD_LABELS: Record<string, string> = {
-  kg: "Kg",
-  half_kg: "Half Kg",
-  box: "Box",
-  half_box: "Half Box",
-  bag:"Bag",
-  half: "Half Bag",
-  crate: "Crate",
-  half_crate: "Half Crate",
-  dozen: "Dozen",
-  half_dozen: "Half Dozen",
-  unit: "Unit",
-};
-
-function getAllowedSalesMethods(productUnit?: string): string[] {
-  switch ((productUnit || "").toLowerCase()) {
-    case "kg":
-      return ["kg", "half_kg"];
-    case "box":
-      return ["box", "half_box"];
-       case "bag":
-      return ["bag", "half_bag"];
-    case "crate":
-      return ["crate", "half_crate"];
-    case "dozen":
-      return ["dozen", "half_dozen", "unit"];
-    case "piece":
-      return ["unit"];
-    default:
-      return ["unit"];
-  }
-}
-
-function getStockQuantityFromSalesMethod(
-  productUnit: string,
-  salesMethod: string,
-  saleQuantity: number
-): number {
-  if (!saleQuantity || saleQuantity <= 0) return 0;
-
-  // Special case: product stored in dozens but sold in units
-  if (productUnit === "dozen" && salesMethod === "unit") {
-    return saleQuantity / 12;
-  }
-
-  const factorMap: Record<string, number> = {
-    kg: 1,
-    half_kg: 0.5,
-    box: 1,
-    half_box: 0.5,
-    bags:1,
-    half_bag:0.5,
-    crate: 1,
-    half_crate: 0.5,
-    dozen: 1,
-    half_dozen: 0.5,
-    unit: 1,
-  };
-
-  const factor = factorMap[salesMethod];
-  if (!factor) {
-    throw new Error(`Unsupported sales method: ${salesMethod}`);
-  }
-
-  return saleQuantity * factor;
-}
-
-// Helper function to reduce inventory for sale items
-async function reduceInventoryForSale(items: any[]) {
-  for (const item of items) {
-    const productId = parseInt(item.productId);
-    const quantity = parseFloat(item.quantity);
-
-    const product = await storage.getProduct(productId);
-    if (!product) {
-      throw new Error(`Product with ID ${productId} not found`);
-    }
-
-    const currentStock = await storage.getProductStock(productId);
-    if (currentStock < quantity) {
-      throw new Error(`Insufficient stock for ${product.name}. Available: ${currentStock}, Requested: ${quantity}`);
-    }
-
-  }
-}
-
-// Helper function to update order items
-async function updateOrderItems(orderId: number, items: any[]) {
-
-  // Delete existing items
-  await db.delete(orderItems).where(eq(orderItems.orderId, orderId));
-
-  // Insert new items
-  for (const item of items) {
-    await db.insert(orderItems).values({
-      orderId,
-      productId: item.productId,
-      quantity: item.quantity,
-      unitPrice: item.unitPrice,
-      totalPrice: item.totalPrice,
-      batchId: item.batchId || null,
-    });
-  }
-}
-
 
 function normalizeShopCode(value: string) {
   return String(value || "")
@@ -632,6 +504,7 @@ export async function registerRoutes(
     connectionString: process.env.DATABASE_URL,
     max: 5,
     connectionTimeoutMillis:5000,
+    options: "-c timezone=Africa/Dakar",
   });
 
   // Handle pool errors gracefully
@@ -651,7 +524,7 @@ export async function registerRoutes(
   // COOKIE_SECURE controls HTTPS-only cookies so local server checks on http://127.0.0.1:5000 can still persist sessions.
   app.use(
     session({
-      name: "jallows.sid",
+      name: "diallo.sid",
       store: new PgStore({
         pool: sessionPool,
         tableName: "session",
@@ -680,10 +553,24 @@ export async function registerRoutes(
       if (account?.active) return next();
       req.session.destroy(error=>{
         if(error) console.error("Session revocation failed");
-        res.clearCookie("jallows.sid",{path:"/"});
+        res.clearCookie("diallo.sid",{path:"/"});
         res.status(401).json({message:"Sign in again"});
       });
     } catch (error) {next(error);}
+  });
+
+  // A mistyped or closed branch must never silently widen the view to every branch.
+  app.use("/api", async (req,res,next)=>{
+    const raw=req.query.shopId;
+    if (raw === undefined || raw === "" || raw === "all" || !req.session.userId) return next();
+    if (!/^[1-9]\d{0,9}$/.test(String(raw)) || !await getActiveShopOrNull(parseRequestedShopId(raw)))
+      return res.status(400).json({message:"Choisissez une boutique active / Select an active branch"});
+    next();
+  });
+  // Identifiers in the address are PostgreSQL integers.
+  for (const name of ["id","userId","customerId"]) app.param(name, (_req,res,next,value)=>{
+    if (!/^[1-9]\d{0,9}$/.test(value) || Number(value) > 2147483647) return res.status(400).json({message:"Invalid identifier"});
+    next();
   });
 
   async function saveSession(req: Request): Promise<void> {
@@ -711,6 +598,27 @@ export async function registerRoutes(
     }
   }
 
+  // The owner decides on how many devices an account may stay signed in. One unless changed.
+  const maxDevices = 5;
+  async function deviceLimits() {
+    const [all, each] = await Promise.all([storage.getSetting("session_limit"), storage.getSetting("session_limits")]);
+    const valid = (value: unknown) => Number.isInteger(value) && Number(value) >= 1 && Number(value) <= maxDevices;
+    let users: Record<string, number> = {};
+    try { users = Object.fromEntries(Object.entries(JSON.parse(each?.value || "{}")).filter(([, limit]) => valid(limit))) as Record<string, number>; } catch { /* keep the general limit */ }
+    return { all: valid(Number(all?.value)) ? Number(all!.value) : 1, users };
+  }
+
+  /** Signs out the oldest devices above the limit. The current one always stays. */
+  async function keepAllowedSessions(userId: number, currentSessionId = ""): Promise<number> {
+    const limits = await deviceLimits(), limit = limits.users[userId] ?? limits.all;
+    await sessionPool.query(
+      `DELETE FROM "session" WHERE sid IN (
+         SELECT sid FROM "session" WHERE (sess->>'userId')::int = $1 ORDER BY (sid = $2) DESC, expire DESC OFFSET $3)`,
+      [userId, currentSessionId, limit],
+    );
+    return limit;
+  }
+
   async function activateSingleDeviceSession(req: Request, user: any, actionLabel = "logged in") {
     await new Promise<void>((resolve, reject) => {
       req.session.regenerate((err) => {
@@ -722,9 +630,10 @@ export async function registerRoutes(
     req.session.userId = user.id;
     req.session.user = sanitizeUser(user);
     await saveSession(req);
-    await invalidateOtherSessionsForUser(user.id, req.sessionID);
+    const limit = await keepAllowedSessions(user.id, req.sessionID);
     await storage.updateUser(user.id, { lastLogin: new Date() } as any);
-    await logActivity(user.id, actionLabel, "auth", undefined, "Single-device session activated", req.ip);
+    await logActivity(user.id, actionLabel, "auth", undefined, limit === 1 ? "Single-device session activated" : "Session opened on this device", req.ip);
+    return limit;
   }
 
   // Auth Routes
@@ -736,20 +645,25 @@ export async function registerRoutes(
       }
 
       const { email, password } = result.data;
+      const address = req.ip || "unknown";
+      const wait = loginDelay(email, address);
+      if (wait > 0) {
+        res.setHeader("Retry-After", String(Math.ceil(wait / 1000)));
+        return res.status(429).json({ message: "Trop de tentatives. Réessayez dans quelques minutes. / Too many attempts. Try again in a few minutes." });
+      }
       const user = await storage.getUserByEmail(email);
 
-      if (!user) {
-        return res.status(401).json({ message: "Invalid email or password" });
-      }
-
-      const passwordMatch = await bcrypt.compare(password, user.password);
-      if (!passwordMatch) {
+      // Compare against a dummy hash too, so the response time does not reveal which accounts exist.
+      const passwordMatch = await bcrypt.compare(password, user?.password ?? unknownAccountHash);
+      if (!user || !passwordMatch) {
+        loginFailed(email, address);
         return res.status(401).json({ message: "Invalid email or password" });
       }
 
       if (!user.isActive) {
         return res.status(403).json({ message: "Account is disabled" });
       }
+      loginSucceeded(email, address);
 
       // Check if 2FA is enabled
       if (user.twoFactorEnabled && user.twoFactorSecret) {
@@ -766,12 +680,12 @@ export async function registerRoutes(
         });
       }
 
-      await activateSingleDeviceSession(req, user, "logged in");
+      const devices = await activateSingleDeviceSession(req, user, "logged in");
 
       res.json({
         ...sanitizeUser(user),
-        sessionPolicy: "single_device",
-        message: "Login successful. Any previous session for this account has been signed out.",
+        sessionPolicy: devices === 1 ? "single_device" : "several_devices",
+        message: devices === 1 ? "Login successful. Any previous session for this account has been signed out." : "Login successful",
       });
     } catch (error) {
       console.error("Login error:", error);
@@ -782,7 +696,7 @@ export async function registerRoutes(
   // Verify 2FA code during login
   app.post("/api/auth/verify-2fa", async (req, res) => {
     try {
-      const { code } = req.body;
+      const code = String(req.body?.code ?? "").trim();
 
       if (!req.session.pendingTwoFactor?.expiresAt || Date.now() >= req.session.pendingTwoFactor.expiresAt) {
         delete req.session.pendingTwoFactor;
@@ -801,7 +715,8 @@ export async function registerRoutes(
       // Check backup codes if TOTP failed
       if (!isValid && user.twoFactorBackupCodes) {
         const backupCodes = user.twoFactorBackupCodes;
-        const codeIndex = backupCodes.indexOf(code);
+        // Codes issued before this version were stored as written; they keep working until used.
+        const codeIndex = backupCodes.findIndex(stored => stored === hashBackupCode(code) || stored === code.toUpperCase());
         if (codeIndex !== -1) {
           isValid = true;
           // Remove used backup code
@@ -811,16 +726,20 @@ export async function registerRoutes(
       }
 
       if (!isValid) {
+        // Five wrong codes send the visitor back to the password step.
+        const pending = req.session.pendingTwoFactor;
+        pending.failures = (pending.failures ?? 0) + 1;
+        if (pending.failures >= 5) { delete req.session.pendingTwoFactor; loginFailed(user.email, req.ip || "unknown"); }
         return res.status(401).json({ message: "Invalid verification code" });
       }
 
       // Clear pending 2FA and activate a single-device session.
       delete req.session.pendingTwoFactor;
-      await activateSingleDeviceSession(req, user, "logged in with 2FA");
+      const devices = await activateSingleDeviceSession(req, user, "logged in with 2FA");
 
       res.json({
         ...sanitizeUser(user),
-        sessionPolicy: "single_device",
+        sessionPolicy: devices === 1 ? "single_device" : "several_devices",
         message: "Login successful. Any previous session for this account has been signed out.",
       });
     } catch (error) {
@@ -856,16 +775,21 @@ export async function registerRoutes(
 
   app.patch("/api/auth/profile", requireAuth, async (req, res) => {
     try {
-      const { firstName, lastName, email, phone } = req.body;
-      const user = await storage.updateUser(req.session.userId!, {
-        firstName,
-        lastName,
-        email,
-        phone,
-      });
+      const current = await storage.getUser(req.session.userId!);
+      // Staff identities are managed by an administrator, as on the profile page.
+      if (!current || !isAdminLikeRole(current.role)) return res.status(403).json({ message: "Ask an administrator to change your details" });
+      const parsed = z.object({
+        firstName: z.string().trim().min(1).max(100), lastName: z.string().trim().min(1).max(100),
+        email: z.string().trim().email().max(200), phone: z.string().trim().max(40).nullable().optional(),
+      }).safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ message: "Invalid profile data" });
+      const taken = await storage.getUserByEmail(parsed.data.email);
+      if (taken && taken.id !== current.id) return res.status(400).json({ message: "Email already in use" });
+      const user = await storage.updateUser(current.id, parsed.data);
       if (!user) {
         return res.status(404).json({ message: "User not found" });
       }
+      await logActivity(current.id, "updated profile", "user", current.id, undefined, req.ip);
       res.json(sanitizeUser(user));
     } catch (error) {
       res.status(500).json({ message: "Failed to update profile" });
@@ -874,7 +798,9 @@ export async function registerRoutes(
 
   app.patch("/api/auth/password", requireAuth, async (req, res) => {
     try {
-      const { currentPassword, newPassword } = req.body;
+      const parsed = z.object({ currentPassword: z.string().min(1), newPassword: z.string().min(8).max(72) }).safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ message: "Le nouveau mot de passe doit contenir au moins 8 caractères / Use at least 8 characters" });
+      const { currentPassword, newPassword } = parsed.data;
       const user = await storage.getUser(req.session.userId!);
       if (!user) {
         return res.status(404).json({ message: "User not found" });
@@ -886,6 +812,8 @@ export async function registerRoutes(
       }
 
       await storage.updateUser(user.id, { password: newPassword });
+      await invalidateOtherSessionsForUser(user.id, req.sessionID);
+      await logActivity(user.id, "changed password", "auth", undefined, undefined, req.ip);
       res.json({ message: "Password updated" });
     } catch (error) {
       res.status(500).json({ message: "Failed to update password" });
@@ -921,7 +849,7 @@ export async function registerRoutes(
       // Temporarily store the secret (not enabled yet)
       await storage.updateUser(user.id, { 
         twoFactorSecret: secret,
-        twoFactorBackupCodes: backupCodes,
+        twoFactorBackupCodes: backupCodes.map(hashBackupCode),
       } as any);
 
       res.json({
@@ -954,7 +882,7 @@ export async function registerRoutes(
       }
 
       // Verify the code
-      const isValid = authenticator.check(code, user.twoFactorSecret);
+      const isValid = authenticator.check(String(code ?? ""), user.twoFactorSecret);
       if (!isValid) {
         return res.status(400).json({ message: "Invalid verification code" });
       }
@@ -985,14 +913,14 @@ export async function registerRoutes(
       }
 
       // Verify password
-      const passwordMatch = await bcrypt.compare(password, user.password);
+      const passwordMatch = await bcrypt.compare(String(password ?? ""), user.password);
       if (!passwordMatch) {
         return res.status(400).json({ message: "Password is incorrect" });
       }
 
       // Verify 2FA code
       if (user.twoFactorSecret) {
-        const isValid = authenticator.check(code, user.twoFactorSecret);
+        const isValid = authenticator.check(String(code ?? ""), user.twoFactorSecret);
         if (!isValid) {
           return res.status(400).json({ message: "Invalid verification code" });
         }
@@ -1046,7 +974,7 @@ export async function registerRoutes(
       }
 
       // Verify password
-      const passwordMatch = await bcrypt.compare(password, user.password);
+      const passwordMatch = await bcrypt.compare(String(password ?? ""), user.password);
       if (!passwordMatch) {
         return res.status(400).json({ message: "Password is incorrect" });
       }
@@ -1056,7 +984,7 @@ export async function registerRoutes(
         crypto.randomBytes(4).toString("hex").toUpperCase()
       );
 
-      await storage.updateUser(user.id, { twoFactorBackupCodes: backupCodes } as any);
+      await storage.updateUser(user.id, { twoFactorBackupCodes: backupCodes.map(hashBackupCode) } as any);
       await logActivity(user.id, "regenerated 2FA backup codes", "auth", undefined, undefined, req.ip);
 
       res.json({ backupCodes });
@@ -1233,6 +1161,7 @@ export async function registerRoutes(
       await getDefaultShopId();
       const from = req.query.from ? new Date(String(req.query.from)) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
       const to = req.query.to ? new Date(String(req.query.to)) : new Date();
+      if (!Number.isFinite(from.getTime()) || !Number.isFinite(to.getTime()) || from > to) return res.status(400).json({ message: "Invalid date range" });
       from.setHours(0, 0, 0, 0);
       to.setHours(23, 59, 59, 999);
 
@@ -1247,13 +1176,19 @@ export async function registerRoutes(
           LEFT JOIN users u ON u.id = s.created_by
           WHERE s.cancelled_at IS NULL AND s.created_at BETWEEN ${from} AND ${to}
           GROUP BY COALESCE(s.shop_id, u.shop_id)
+        ), cost_rollup AS (
+          SELECT s.shop_id, COALESCE(SUM(m.total_value), 0) AS cost_of_goods
+          FROM stock_movements m JOIN sales s ON s.invoice_number = m.reference_number
+          WHERE m.reference_type = 'sale' AND m.movement_type = 'out'
+            AND s.cancelled_at IS NULL AND s.created_at BETWEEN ${from} AND ${to}
+          GROUP BY s.shop_id
         ), expense_rollup AS (
           SELECT COALESCE(e.shop_id, u.shop_id) AS shop_id,
                  COUNT(e.id)::int AS expense_count,
                  COALESCE(SUM(e.amount::decimal), 0) AS expenses
           FROM expenses e
           LEFT JOIN users u ON u.id = e.created_by
-          WHERE e.created_at BETWEEN ${from} AND ${to}
+          WHERE e.is_approved AND e.expense_date BETWEEN ${from} AND ${to}
           GROUP BY COALESCE(e.shop_id, u.shop_id)
         ), order_rollup AS (
           SELECT COALESCE(o.shop_id, u.shop_id) AS shop_id,
@@ -1261,7 +1196,7 @@ export async function registerRoutes(
                  COALESCE(SUM(o.total_amount::decimal), 0) AS order_value
           FROM orders o
           LEFT JOIN users u ON u.id = o.created_by
-          WHERE o.created_at BETWEEN ${from} AND ${to}
+          WHERE o.status <> 'cancelled' AND o.created_at BETWEEN ${from} AND ${to}
           GROUP BY COALESCE(o.shop_id, u.shop_id)
         ), user_rollup AS (
           SELECT shop_id, COUNT(id)::int AS user_count
@@ -1307,9 +1242,11 @@ export async function registerRoutes(
                COALESCE(supr.supplier_count, 0) AS "supplierCount",
                COALESCE(nr.notification_count, 0) AS "notificationCount",
                COALESCE(ir.inventory_value, 0) AS "inventoryValue",
-               COALESCE(sr.revenue, 0) - COALESCE(er.expenses, 0) AS profit
+               COALESCE(cg.cost_of_goods, 0) AS "costOfGoods",
+               COALESCE(sr.revenue, 0) - COALESCE(cg.cost_of_goods, 0) - COALESCE(er.expenses, 0) AS profit
         FROM shops sh
         LEFT JOIN sale_rollup sr ON sr.shop_id = sh.id
+        LEFT JOIN cost_rollup cg ON cg.shop_id = sh.id
         LEFT JOIN expense_rollup er ON er.shop_id = sh.id
         LEFT JOIN order_rollup orx ON orx.shop_id = sh.id
         LEFT JOIN user_rollup ur ON ur.shop_id = sh.id
@@ -1378,6 +1315,9 @@ export async function registerRoutes(
       next();
     } catch (error) { next(error); }
   });
+  app.use("/api/follow-ups", requireAuth, requireApiPageAccess("/follow-ups"));
+  app.use("/api/appointments", requireAuth, requireApiPageAccess("/appointments"));
+  app.use("/api/settlement-history", requireAuth, requireApiPageAccess("/settlements"));
   app.use("/api/creditors", requireAuth, requireApiPageAccess("/creditors"));
   app.use("/api/debtors", requireAuth, requireApiPageAccess("/debtors"));
   app.use("/api/supplier-payments", requireAuth, requireApiPageAccess("/creditors"));
@@ -1393,7 +1333,7 @@ export async function registerRoutes(
     description: optionalText, variety: optionalText, origin: optionalText,
     subUnitName: optionalText, weightUnit: optionalText, imageUrl: optionalText,
     isActive: z.boolean().optional(),
-    name: z.string().trim().min(1).max(250), sku: z.string().trim().min(1).max(100), unit: z.string().trim().min(1).max(80),
+    name: z.string().trim().min(1).max(250), sku: z.string().trim().min(1).max(100), barcode: z.string().trim().max(64).nullable().optional().transform(v => v === undefined ? undefined : v || null), unit: z.string().trim().min(1).max(80),
     retailPrice: productMoney, wholesalePrice: productMoney, costPrice: productMoney,
     subUnitsPerUnit: productQuantity.nullable().optional(), weightPerUnit: productQuantity.nullable().optional(), weightPerSubUnit: productQuantity.nullable().optional(),
     lowStockThreshold: z.number().int().min(0).max(2147483647).optional(),
@@ -1401,6 +1341,15 @@ export async function registerRoutes(
   const productMethodsSchema = z.array(z.object({ methodName: z.string().trim().min(1).max(80), factor: z.coerce.number().finite().min(0.000001).max(99999999), retailPrice: productMoney, wholesalePrice: productMoney, isDefault: z.boolean().optional() })).min(1).max(100).superRefine((methods, ctx) => {
     if (new Set(methods.map(m => m.methodName.toLowerCase())).size !== methods.length || methods.filter(m => m.isDefault).length > 1) ctx.addIssue({ code: 'custom', message: 'Duplicate methods or multiple default methods' });
   });
+  const duplicateBarcode = { code: "DUPLICATE_BARCODE", message: "Ce code-barres est déjà utilisé par un autre article. / This barcode already belongs to another product." };
+  const barcodeTaken = (error: any) => [error, error?.cause].some(e => e?.code === "23505" && /barcode/.test(e.constraint ?? ""));
+  type UnitInput = Partial<z.infer<typeof editableProduct>>;
+  function unitProblem(product: UnitInput, methods?: z.infer<typeof productMethodsSchema>) {
+    const names = inexactMethods((methods ?? []).map(m => ({ methodName: m.methodName, factor: resolveMethodFactorFromProduct(product, m.methodName, m.factor) }))).map(m => m.methodName);
+    if (!names.length) return null;
+    return { code: "UNIT_NOT_EXACT", methods: names, message:
+      `Unité impossible à déduire exactement du stock : ${names.join(", ")}. Gérez le stock dans la plus petite unité vendue (ex. pièce) et ajoutez la boîte avec un facteur de 12. / Cannot be deducted exactly from stock: ${names.join(", ")}. Count stock in the smallest unit sold (e.g. piece) and add the box with a factor of 12.` };
+  }
   async function scopedProduct(req: Request, res: Response) {
     const id = Number(req.params.id);
     if (!Number.isSafeInteger(id) || id <= 0) { res.status(400).json({ message: 'Invalid product ID' }); return; }
@@ -1446,6 +1395,8 @@ export async function registerRoutes(
       if (!result.success) {
         return res.status(400).json({ message: "Invalid product data", errors: result.error.issues });
       }
+      const problem = unitProblem(result.data, methods.data);
+      if (problem) return res.status(400).json(problem);
       const currentUser = await storage.getUser(req.session.userId!);
       const product = await storage.createProduct({ ...result.data, createdBy: req.session.userId, shopId: await resolveWriteShopId(req, currentUser) } as any, methods.data, req.body.publicVisible);
       await logActivity(req.session.userId, "created", "product", product.id, product.name, req.ip);
@@ -1462,6 +1413,7 @@ export async function registerRoutes(
       
       res.status(201).json(product);
     } catch (error: any) {
+      if (barcodeTaken(error)) return res.status(409).json(duplicateBarcode);
       if (error.code === "23505" || error.message === "DUPLICATE_PRODUCT_SKU") {
         return res.status(400).json({ message: "SKU already exists" });
       }
@@ -1478,6 +1430,14 @@ export async function registerRoutes(
       const result = editableProduct.partial().safeParse(req.body);
       const methods = productMethodsSchema.optional().safeParse(req.body.pricingMethods);
       if (!result.success || !methods.success) return res.status(400).json({ message: "Invalid product or pricing data", errors: [...(!result.success ? result.error.issues : []), ...(!methods.success ? methods.error.issues : [])] });
+      const problem = unitProblem({ ...existing, ...result.data } as UnitInput, methods.data);
+      if (problem) return res.status(400).json(problem);
+      // 10 boxes must not silently become 10 pieces.
+      if (result.data.unit !== undefined && result.data.unit.toLowerCase() !== existing.unit.toLowerCase() && req.body.confirmUnitChange !== true) {
+        const inStock = await storage.getProductStock(existing.id);
+        if (inStock > 0) return res.status(409).json({ code: "UNIT_CHANGE", message:
+          `Il reste ${inStock} ${existing.unit} en stock. Changer l’unité ne convertit pas ce stock. / ${inStock} ${existing.unit} are still in stock. Changing the unit does not convert them.` });
+      }
       const product = await storage.updateProduct(existing.id, result.data, methods.data, req.body.publicVisible);
       if (!product) {
         return res.status(404).json({ message: "Product not found" });
@@ -1485,6 +1445,7 @@ export async function registerRoutes(
       await logActivity(req.session.userId, "updated", "product", product.id, product.name, req.ip);
       res.json(product);
     } catch (error: any) {
+      if (barcodeTaken(error)) return res.status(409).json(duplicateBarcode);
       if (error.code === "23505" || error.message === "DUPLICATE_PRODUCT_SKU") return res.status(409).json({ message: "SKU already exists" });
       console.error("Product update failed", error.code || error.name);
       res.status(500).json({ message: "Failed to update product" });
@@ -1524,6 +1485,8 @@ app.put("/api/products/:id/sales-methods", requireAuth, async (req, res) => {
     const productId = product.id;
     const result = productMethodsSchema.safeParse(req.body.methods);
     if (!result.success) return res.status(400).json({ message: "Invalid pricing methods", errors: result.error.issues });
+    const problem = unitProblem(product as UnitInput, result.data);
+    if (problem) return res.status(400).json(problem);
     const saved = await storage.replaceProductSalesMethods(productId, result.data);
 
     await logActivity(
@@ -1598,6 +1561,9 @@ app.put("/api/products/:id/sales-methods", requireAuth, async (req, res) => {
     }
 
     const remainingBalance = Number(scaled(totalCost.toFixed(2))-scaled(amountPaid.toFixed(2)))/100;
+
+    if (remainingBalance > 0 && !supplierId) return res.status(400).json({ code: "SUPPLIER_REQUIRED", message:
+      "Choisissez le fournisseur à payer, ou indiquez le montant total comme payé. / Choose the supplier who is owed, or enter the full amount as paid." });
 
     const paymentStatus =
       remainingBalance <= 0
@@ -1696,7 +1662,9 @@ app.patch("/api/inventory/batches/:id", requireAuth, async (req, res) => {
   }
 });
 
-  // Suppliers
+  // Suppliers. The balance changes only through purchases and payments.
+  const supplierFields = insertSupplierSchema.pick({ name:true, contactPerson:true, email:true, phone:true, address:true, country:true, notes:true, isActive:true })
+    .extend({ name: z.string().trim().min(1).max(250) });
   app.get("/api/suppliers", requireAuth, async (req, res) => {
     try {
       const currentUser = await storage.getUser(req.session.userId!);
@@ -1710,19 +1678,16 @@ app.patch("/api/inventory/batches/:id", requireAuth, async (req, res) => {
 
   app.post("/api/suppliers", requireAdmin, async (req, res) => {
     try {
-      const result = insertSupplierSchema.safeParse({
-        ...req.body,
-        createdBy: req.session.userId,
-      });
+      const result = supplierFields.safeParse(req.body);
       if (!result.success) {
         return res.status(400).json({ message: "Invalid supplier data" });
       }
       const currentUser = await storage.getUser(req.session.userId!);
-      const supplier = await storage.createSupplier({ ...result.data, shopId: await resolveWriteShopId(req, currentUser) } as any);
+      const supplier = await storage.createSupplier({ ...result.data, createdBy: req.session.userId, shopId: await resolveWriteShopId(req, currentUser) } as any);
       await logActivity(req.session.userId, "created", "supplier", supplier.id, supplier.name, req.ip);
       res.status(201).json(supplier);
-    } catch (error) {
-      res.status(500).json({ message: "Failed to create supplier" });
+    } catch (error: any) {
+      res.status(error.status || 500).json({ message: error.status ? error.message : "Failed to create supplier" });
     }
   });
 
@@ -1739,7 +1704,7 @@ app.patch("/api/inventory/batches/:id", requireAuth, async (req, res) => {
         return res.status(403).json({ message: "You cannot update a supplier from another shop" });
       }
 
-      const result = insertSupplierSchema.partial().safeParse({ ...req.body, shopId: existing.shopId || writeShopId });
+      const result = supplierFields.partial().safeParse(req.body);
       if (!result.success) {
         return res.status(400).json({ message: "Invalid supplier data" });
       }
@@ -1751,8 +1716,9 @@ app.patch("/api/inventory/batches/:id", requireAuth, async (req, res) => {
       await logActivity(req.session.userId, "updated", "supplier", supplier.id, supplier.name, req.ip);
       res.json(supplier);
     } catch (error) {
-      console.error("Supplier update error:", error);
-      res.status(500).json({ message: "Failed to update supplier" });
+      const status = (error as any).status;
+      if (!status) console.error("Supplier update error:", error);
+      res.status(status || 500).json({ message: status ? (error as Error).message : "Failed to update supplier" });
     }
   });
 
@@ -1770,6 +1736,7 @@ app.patch("/api/inventory/batches/:id", requireAuth, async (req, res) => {
       await logActivity(req.session.userId, "deleted", "supplier", supplierId, supplier.name, req.ip);
       res.json({ message: "Supplier deleted" });
     } catch (error) {
+      if (hasHistory(error)) return res.status(409).json({ code: "HAS_HISTORY", message: "Ce fournisseur a un historique. Désactivez-le au lieu de le supprimer. / This supplier has history. Deactivate it instead." });
       console.error("Supplier delete error:", error);
       res.status(500).json({ message: "Failed to delete supplier" });
     }
@@ -1801,8 +1768,23 @@ app.patch("/api/inventory/batches/:id", requireAuth, async (req, res) => {
   const customerFields = insertCustomerSchema.pick({
     name:true, phone:true, type:true, contactPerson:true, email:true, address:true,
     creditLimit:true, notes:true, isActive:true,
-  }).extend({name:z.string().trim().min(1), phone:z.string().trim()});
+  }).extend({name:z.string().trim().min(1), phone:z.string().trim(), creditLimit:z.string().regex(/^\d{1,8}(\.\d{1,2})?$/).nullable().optional()});
 
+  // Shared counter customers have no branch. Everything else belongs to one.
+  async function scopedCustomer(req: Request, res: Response, id: number) {
+    const [user, customer] = await Promise.all([storage.getUser(req.session.userId!), storage.getCustomer(id)]);
+    const scope = user && await resolveRequestedShopId(req, user);
+    const allowed = customer && user?.isActive && (customer.isDefault || (scope ? customer.shopId === scope : isAdminLikeRole(user.role)));
+    if (!allowed) { res.status(404).json({ message: "Customer not found" }); return; }
+    return customer;
+  }
+  async function creditLimitAllowed(req: Request, res: Response, requested: unknown, current: unknown) {
+    if (requested === undefined || Number(requested || 0) === Number(current || 0)) return true;
+    const user = await storage.getUser(req.session.userId!);
+    if (isAdminLikeRole(user?.role)) return true;
+    res.status(403).json({ message: "Seul un administrateur peut modifier la limite de crédit / Only an administrator can change a credit limit" });
+    return false;
+  }
   function customerError(res: Response, error: unknown, fallback: string) {
     if (error instanceof DuplicateCustomerPhone) {
       return res.status(409).json({code:"DUPLICATE_PHONE", message:error.message, customerId:error.existing.id});
@@ -1826,11 +1808,8 @@ app.patch("/api/inventory/batches/:id", requireAuth, async (req, res) => {
 
   app.get("/api/customers/:id", requireAuth, async (req, res) => {
     try {
-      const customer = await storage.getCustomer(parseInt(req.params.id));
-      if (!customer) {
-        return res.status(404).json({ message: "Customer not found" });
-      }
-      res.json(customer);
+      const customer = await scopedCustomer(req, res, Number(req.params.id));
+      if (customer) res.json(customer);
     } catch (error) {
       res.status(500).json({ message: "Failed to get customer" });
     }
@@ -1842,6 +1821,7 @@ app.patch("/api/inventory/batches/:id", requireAuth, async (req, res) => {
       if (!result.success) {
         return res.status(400).json({ message: "Invalid customer data", errors: result.error.issues });
       }
+      if (!await creditLimitAllowed(req, res, result.data.creditLimit, 0)) return;
       const currentUser = await storage.getUser(req.session.userId!);
       const customer = await storage.createCustomer({ ...result.data, createdBy:req.session.userId, shopId: await resolveWriteShopId(req, currentUser) });
       await logActivity(req.session.userId, "created", "customer", customer.id, customer.name, req.ip);
@@ -1873,6 +1853,7 @@ app.patch("/api/inventory/batches/:id", requireAuth, async (req, res) => {
       if (existing.isSystem || existing.isDefault) return res.status(403).json({message:"System customer"});
       const result = customerFields.partial().safeParse(req.body);
       if (!result.success) return res.status(400).json({message:"Invalid customer data"});
+      if (!await creditLimitAllowed(req, res, result.data.creditLimit, existing.creditLimit)) return;
       const customer = await storage.updateCustomer(existing.id, result.data);
       if (!customer) {
         return res.status(404).json({ message: "Customer not found" });
@@ -1886,10 +1867,14 @@ app.patch("/api/inventory/batches/:id", requireAuth, async (req, res) => {
 
   app.delete("/api/customers/:id", requireAdmin, async (req, res) => {
     try {
-      await storage.deleteCustomer(parseInt(req.params.id));
+      const customer = await scopedCustomer(req, res, Number(req.params.id));
+      if (!customer) return;
+      if (customer.isSystem || customer.isDefault) return res.status(403).json({message:"System customer"});
+      await storage.deleteCustomer(customer.id);
       await logActivity(req.session.userId, "deleted", "customer", parseInt(req.params.id), undefined, req.ip);
       res.json({ message: "Customer deleted" });
     } catch (error) {
+      if (hasHistory(error)) return res.status(409).json({ code: "HAS_HISTORY", message: "Ce client a un historique. Désactivez-le au lieu de le supprimer. / This customer has history. Deactivate it instead." });
       res.status(500).json({ message: "Failed to delete customer" });
     }
   });
@@ -2142,14 +2127,14 @@ async function orderReceiptPayload(id: number): Promise<ReceiptData | null> {
   };
 }
 
-function sendReceiptPage(req: Request, res: Response, data: ReceiptData) {
+function sendReceiptPage(req: Request, res: Response, data: ReceiptData, publicLink?: string) {
   res.setHeader("Cache-Control", "private, no-store");
   res.setHeader("Referrer-Policy", "no-referrer");
   res.setHeader("X-Robots-Tag", "noindex, nofollow");
   res.type("html").send(renderReceiptHTML(data, {
     lang: req.query.lang === "en" ? "en" : "fr",
     paperWidth: req.query.paper === "standard" ? "standard" : data.businessProfile?.receiptFormat || "88mm",
-    autoPrint: req.query.embedded !== "1" && req.query.autoprint === "1", controls: req.query.embedded !== "1",
+    autoPrint: req.query.embedded !== "1" && req.query.autoprint === "1", controls: req.query.embedded !== "1", publicLink,
   }));
 }
 
@@ -2208,20 +2193,39 @@ app.get("/api/sales/:id/receipt/pdf", requireAuth, receiptAction(false, "pdf"));
 app.post("/api/sales/:id/receipt/share", requireAuth, receiptAction(false, "share"));
 
 // Secure public token receipt. This is the only receipt URL that should be shared externally.
+async function sharedReceipt(token: string) {
+  const verified = verifyReceiptShareToken(token);
+  if (!verified || (!verified.order && await needsOrderReview(verified.saleId))) return null;
+  return verified.order ? orderReceiptPayload(verified.saleId) : buildReceiptPayload(verified.saleId);
+}
+
 app.get("/receipt/share/:token", async (req, res) => {
   try {
-    const verified = verifyReceiptShareToken(req.params.token);
-    if (!verified) {
-      return res.status(404).send("Receipt link is invalid or expired.");
-    }
-
-    if (!verified.order && await needsOrderReview(verified.saleId)) return res.sendStatus(404);
-    const payload = verified.order ? await orderReceiptPayload(verified.saleId) : await buildReceiptPayload(verified.saleId);
-    if (!payload) return res.status(404).send("Receipt not found.");
-    sendReceiptPage(req, res, payload);
+    const data = await sharedReceipt(req.params.token);
+    if (!data) return res.status(404).type("html").send(missingReceiptPage());
+    // Absolute addresses let WhatsApp show the receipt itself in the conversation.
+    const origin = publicOrigin(process.env.PUBLIC_APP_URL) ?? "";
+    sendReceiptPage(req, res, data, `${origin}/receipt/share/${req.params.token}`);
   } catch (error) {
     console.error("Public receipt error:", error);
     res.status(500).send("Failed to open receipt.");
+  }
+});
+
+// The same receipt as a file, with the same private token.
+app.get("/receipt/share/:token/:file", async (req, res) => {
+  try {
+    const { file } = req.params, lang = req.query.lang === "en" ? "en" : "fr";
+    if (file !== "image.png" && file !== "receipt.pdf") return res.sendStatus(404);
+    const data = await sharedReceipt(req.params.token);
+    if (!data) return res.sendStatus(404);
+    const name = data.sale.invoiceNumber.replace(/[^A-Za-z0-9_-]/g, "_");
+    res.set({ "Cache-Control": "private, max-age=300", "X-Robots-Tag": "noindex, nofollow", "Content-Disposition": `${req.query.download === "1" ? "attachment" : "inline"}; filename="${name}.${file.slice(-3)}"` });
+    if (file === "image.png") res.type("png").send(await generateReceiptImage(data, lang));
+    else res.type("pdf").send(await generateReceiptPDF(data, lang));
+  } catch (error) {
+    console.error("Public receipt file error:", error instanceof Error ? error.name : "error");
+    res.sendStatus(500);
   }
 });
 
@@ -2431,6 +2435,7 @@ app.post("/api/sales/:id/share/whatsapp", requireAuth, receiptAction(false,"what
     if (!customer) {
       return res.status(404).json({ message: "Customer not found" });
     }
+    if (!customer.isActive) return res.status(400).json({ message: "Ce client est désactivé. / This customer is deactivated." });
 
     const creditLimit = customer.creditLimit || "0";
     const currentBalance = customer.currentBalance || "0";
@@ -2552,7 +2557,7 @@ app.post("/api/sales/:id/share/whatsapp", requireAuth, receiptAction(false,"what
 
     const sale = await storage.createSale(
       {
-        invoiceNumber: generateInvoiceNumber(),
+        invoiceNumber: generateInvoiceNumber,
         checkoutRequestId: requestId,
         customerId: payload.customerId,
         walkInLabel: payload.walkInLabel || null,
@@ -2924,6 +2929,20 @@ app.put("/api/sales/:id", requireAuth, async (req, res) => {
     if(value.startsWith('/objects/uploads/')&&isPublicImageName(value.slice('/objects/uploads/'.length))) return value;
     try {const url=new URL(value);return url.protocol==='https:'&&!url.username&&!url.password?url.href:null;} catch{return null;}
   }
+  // The logo chosen in Settings, for the whole application. Without one, the original logo.
+  const savedLogo = async () => { try { return (await storage.getSetting("business_logo"))?.value || undefined; } catch { return undefined; } };
+  app.get("/brand/:name", async (req, res) => {
+    const { name } = req.params;
+    if (!isBrandImage(name)) return res.sendStatus(404);
+    const value = await savedLogo(), image = brandImage(name, value);
+    if (!image) return res.sendStatus(404);
+    res.set({ "Cache-Control": "no-cache", ETag: `"${brandVersion(value) || "original"}-${name}"` }).type("png");
+    return req.fresh ? res.status(304).end() : res.send(image);
+  });
+  app.get(["/staff.webmanifest", "/shop.webmanifest"], async (req, res, next) => {
+    const manifest = brandManifest(req.path.startsWith("/staff") ? "staff" : "shop", await savedLogo());
+    return manifest ? res.set("Cache-Control", "no-cache").type("application/manifest+json").send(manifest) : next();
+  });
   app.get("/api/guest/config", async (_req,res)=>{
     if(!storefrontEnabled())return res.status(503).json({message:"Storefront disabled"});
     try {
@@ -3109,7 +3128,12 @@ app.put("/api/sales/:id", requireAuth, async (req, res) => {
     if(req.body.checkoutRequestId!=null&&!key.success)return res.status(400).json({message:'Invalid order request ID'});
     const manualNumber='ORD-'+(key.success?crypto.createHash('sha256').update(`${actor.id}:${orderShopId}:${key.data}`).digest('hex').slice(0,24).toUpperCase():crypto.randomBytes(12).toString('hex').toUpperCase());
     const [previous]=await db.select().from(orders).where(eq(orders.orderNumber,manualNumber));
-    if(previous)return res.status(200).json(previous);
+    if(previous){
+      // A retry returns the saved order only if it is the same one. A cart changed after a lost answer is not.
+      let same=false;
+      try{same=previous.customerId===Number(customerId)&&saleLineSignature(items)===saleLineSignature(await storage.getOrderItems(previous.id));}catch{/* not comparable */}
+      return same?res.status(200).json({...previous,replayed:true}):res.status(409).json({code:'ORDER_ALREADY_SAVED',message:`La commande ${previous.orderNumber} est déjà enregistrée avec un autre contenu. Ouvrez-la avant d’en créer une nouvelle. / Order ${previous.orderNumber} is already saved with different contents. Open it before creating another.`});
+    }
     if(!Array.isArray(items)||items.length===0||items.length>100||!['pending','confirmed','processing','delivered'].includes(status||'pending'))return res.status(400).json({message:'Invalid order details'});
     const customer = await storage.getCustomer(customerId);
     if (!customer || !customer.isActive || customer.shopId !== orderShopId || customer.isDefault) {
@@ -3437,7 +3461,7 @@ app.put("/api/sales/:id", requireAuth, async (req, res) => {
       const id=Number(req.params.id);
       if(!Number.isSafeInteger(id)||id<=0)return res.status(400).json({message:'Invalid order ID'});
       const { tender, method, pickupLater, expectedBalance, reference } = checkout.data;
-      const result=await storage.convertOrderToSale(id,user.id,generateInvoiceNumber(),user.shopId,isAdminLikeRole(user.role),{ tender, method, pickupLater, expectedBalance, reference });
+      const result=await storage.convertOrderToSale(id,user.id,generateInvoiceNumber,user.shopId,isAdminLikeRole(user.role),{ tender, method, pickupLater, expectedBalance, reference });
       if(result.created)try{await logActivity(user.id,'converted','order',id,`${result.order.orderNumber} -> ${result.sale.invoiceNumber}`,req.ip);}catch(e){console.error('Order audit write failed');}
       res.status(result.created?201:200).json({order:result.order,sale:result.sale,created:result.created,change:'change' in result?result.change:null});
     } catch(error) {
@@ -3646,8 +3670,7 @@ app.get("/api/settlements", requireAuth, async (req, res) => {
   } catch (error) {
     console.error("Settlement error:", error);
     res.status(500).json({ 
-      message: "Failed to get settlement data", 
-      error: (error as Error).message 
+      message: "Failed to get settlement data" 
     });
   }
 });
@@ -3701,8 +3724,7 @@ app.get("/api/settlements/details", requireAuth, async (req, res) => {
   } catch (error) {
     console.error("Settlement details error:", error);
     res.status(500).json({ 
-      message: "Failed to get settlement details", 
-      error: (error as Error).message 
+      message: "Failed to get settlement details" 
     });
   }
 });
@@ -3763,8 +3785,7 @@ app.post("/api/settlements/notes", requireAuth, async (req, res) => {
   } catch (error) {
     console.error("Save settlement notes error:", error);
     res.status(500).json({ 
-      message: "Failed to save notes", 
-      error: (error as Error).message 
+      message: "Failed to save notes" 
     });
   }
 });
@@ -3806,8 +3827,7 @@ app.get("/api/settlements/notes", requireAuth, async (req, res) => {
   } catch (error) {
     console.error("Get settlement notes error:", error);
     res.status(500).json({ 
-      message: "Failed to get notes", 
-      error: (error as Error).message 
+      message: "Failed to get notes" 
     });
   }
 });
@@ -3864,8 +3884,7 @@ app.get("/api/settlements/reconcile", requireAuth, async (req, res) => {
   } catch (error) {
     console.error("Settlement reconcile error:", error);
     res.status(500).json({ 
-      message: "Failed to reconcile settlement", 
-      error: (error as Error).message 
+      message: "Failed to reconcile settlement" 
     });
   }
 });
@@ -3944,8 +3963,7 @@ app.post("/api/settlements/reconcile", requireAuth, async (req, res) => {
   } catch (error) {
     console.error("Settlement reconcile error:", error);
     res.status(500).json({ 
-      message: "Failed to reconcile settlement", 
-      error: (error as Error).message 
+      message: "Failed to reconcile settlement" 
     });
   }
 });
@@ -3999,8 +4017,7 @@ app.get("/api/settlements/advanced-summary", requireAuth, async (req, res) => {
   } catch (error) {
     console.error("Advanced settlement summary error:", error);
     res.status(500).json({
-      message: "Failed to load advanced settlement summary",
-      error: (error as Error).message,
+      message: "Failed to load advanced settlement summary"
     });
   }
 });
@@ -4030,8 +4047,7 @@ app.get("/api/settlements/advanced", requireAuth, async (req, res) => {
   } catch (error) {
     console.error("Advanced settlements list error:", error);
     res.status(500).json({
-      message: "Failed to load saved settlements",
-      error: (error as Error).message,
+      message: "Failed to load saved settlements"
     });
   }
 });
@@ -4179,8 +4195,7 @@ app.post("/api/settlements/advanced", requireAuth, async (req, res) => {
     if (error instanceof Error && error.message === "SETTLEMENT_EXISTS") return res.status(409).json({ message: "A settlement for this period is already submitted or approved." });
     console.error("Create advanced settlement error:", error);
     res.status(500).json({
-      message: "Failed to save advanced settlement",
-      error: (error as Error).message,
+      message: "Failed to save advanced settlement"
     });
   }
 });
@@ -4231,8 +4246,7 @@ app.post("/api/settlements/advanced/:id/approve", requireAdmin, async (req, res)
     if (error instanceof Error && error.message === "SETTLEMENT_EXISTS") return res.status(409).json({ message: "This settlement is already locked or reviewed." });
     console.error("Approve advanced settlement error:", error);
     res.status(500).json({
-      message: "Failed to update advanced settlement",
-      error: (error as Error).message,
+      message: "Failed to update advanced settlement"
     });
   }
 });
@@ -4301,8 +4315,7 @@ app.get("/api/settlements/export", requireAuth, async (req, res) => {
   } catch (error) {
     console.error("Settlement export error:", error);
     res.status(500).json({ 
-      message: "Failed to export settlements", 
-      error: (error as Error).message 
+      message: "Failed to export settlements" 
     });
   }
 });
@@ -4373,8 +4386,7 @@ app.post("/api/settlements/bulk-approve-expenses", requireAdmin, async (req, res
   } catch (error) {
     console.error("Bulk approve expenses error:", error);
     res.status(500).json({ 
-      message: "Failed to bulk approve expenses", 
-      error: (error as Error).message 
+      message: "Failed to bulk approve expenses" 
     });
   }
 });
@@ -4438,8 +4450,7 @@ app.get("/api/settlements/reconciliation-summary", requireAuth, async (req, res)
   } catch (error) {
     console.error("Reconciliation summary error:", error);
     res.status(500).json({ 
-      message: "Failed to get reconciliation summary", 
-      error: (error as Error).message 
+      message: "Failed to get reconciliation summary" 
     });
   }
 });
@@ -4494,9 +4505,6 @@ app.get("/api/settlements/reconciliation-summary", requireAuth, async (req, res)
     }
   });
 
-  app.post("/api/currency-rates/refresh", requireAdmin, async (_req, res) => {
-    res.status(400).json({ message: "Saisissez les taux de change vérifiés manuellement." });
-  });
 
 
 function flattenReportRows(data: any): Record<string, any>[] {
@@ -4712,12 +4720,12 @@ function toExcelXml(rows: Record<string, any>[]): string {
       const currentUser = await storage.getUser(req.session.userId!);
       const { email, password, firstName, lastName, role, phone, shopId } = req.body;
 
-      if (!email || !password || !firstName || !lastName) {
+      if (!z.string().trim().email().safeParse(email).success || !password || !firstName || !lastName) {
         return res.status(400).json({ message: "Missing required fields" });
       }
 
-      if (password.length < 6) {
-        return res.status(400).json({ message: "Password must be at least 6 characters" });
+      if (typeof password !== "string" || password.length < 8 || password.length > 72) {
+        return res.status(400).json({ message: "Le mot de passe doit contenir au moins 8 caractères / Password must be at least 8 characters" });
       }
 
       const targetRole = role || "employee";
@@ -4835,13 +4843,22 @@ function toExcelXml(rows: Record<string, any>[]): string {
       }
 
       if (password) {
-        if (password.length < 6) {
-          return res.status(400).json({ message: "Password must be at least 6 characters" });
+        if (typeof password !== "string" || password.length < 8 || password.length > 72) {
+          return res.status(400).json({ message: "Le mot de passe doit contenir au moins 8 caractères / Password must be at least 8 characters" });
         }
         updateData.password = password;
       }
 
+      if (email !== undefined) {
+        if (!z.string().trim().email().safeParse(email).success) return res.status(400).json({ message: "Invalid email address" });
+        const taken = await storage.getUserByEmail(email);
+        if (taken && taken.id !== userId) return res.status(400).json({ message: "Email already in use" });
+      }
+      if (userId === req.session.userId && isActive === false) return res.status(400).json({ message: "Cannot deactivate your own account" });
       const updated = await storage.updateUser(userId, updateData);
+      // New password, role, branch or status: old sessions must sign in again.
+      if (password || isActive === false || (role !== undefined && role !== user.role) || (updateData.shopId !== undefined && updateData.shopId !== user.shopId))
+        await invalidateOtherSessionsForUser(userId, userId === req.session.userId ? req.sessionID : "");
 
       if (!updated) {
         return res.status(404).json({ message: "User not found" });
@@ -4982,6 +4999,7 @@ function toExcelXml(rows: Record<string, any>[]): string {
         adminUserCreationLimit,
         adminCanCreateAdmins,
         adminAdminCreationLimit,
+        devices: await deviceLimits(),
         admins: adminRows,
       });
     } catch (error) {
@@ -4998,6 +5016,21 @@ function toExcelXml(rows: Record<string, any>[]): string {
       }
 
       const updates: any[] = [];
+      if (req.body.devices !== undefined) {
+        const limit = z.number().int().min(1).max(maxDevices);
+        const input = z.object({ all: limit.optional(), user: z.object({ id: z.number().int().positive(), limit: limit.nullable() }).optional() }).safeParse(req.body.devices);
+        if (!input.success) return res.status(400).json({ message: "Choose 1 to 5 devices" });
+        const { all, user } = input.data;
+        if (all !== undefined) updates.push(await storage.upsertSetting({ key: "session_limit", value: String(all), description: "Devices on which an account may stay signed in.", updatedBy: req.session.userId! }));
+        if (user) {
+          if (!(await storage.getUser(user.id))) return res.status(404).json({ message: "User not found" });
+          const { users } = await deviceLimits();
+          if (user.limit === null) delete users[user.id]; else users[user.id] = user.limit;
+          updates.push(await storage.upsertSetting({ key: "session_limits", value: JSON.stringify(users), description: "Devices allowed for particular accounts.", updatedBy: req.session.userId! }));
+        }
+        // A lower limit applies at once.
+        for (const account of user ? [{ id: user.id }] : await storage.getAllUsers()) await keepAllowedSessions(account.id, account.id === req.session.userId ? req.sessionID : "");
+      }
       if (req.body.branchManagementEnabledForAdmin !== undefined) {
         updates.push(await storage.upsertSetting({
           key: "branch_management_enabled_for_admin",
@@ -5053,6 +5086,7 @@ function toExcelXml(rows: Record<string, any>[]): string {
   app.get("/api/ui-config", requireAuth, async (req, res) => {
     try {
       const settings = await storage.getAllSettings();
+      const viewer = await storage.getUser(req.session.userId!);
       const map = new Map(settings.map((item) => [item.key, item.value]));
       res.json({
         primaryHsl: map.get("ui_primary_hsl") || "211 71% 31%",
@@ -5066,7 +5100,7 @@ function toExcelXml(rows: Record<string, any>[]): string {
         animationLevel: map.get("ui_animation_level") || "full",
         receiptBrandLock: (map.get("ui_receipt_brand_lock") || "true") === "true",
         developerModeEnabled: (map.get("developer_mode_enabled") || "true") === "true",
-        handoffNotes: map.get("developer_handoff_notes") || "",
+        handoffNotes: isBackDeskRole(viewer?.role) || isDeveloperRole(viewer?.role) ? map.get("developer_handoff_notes") || "" : "",
       });
     } catch (error) {
       res.status(500).json({ message: "Failed to load UI configuration" });
@@ -5252,8 +5286,14 @@ function toExcelXml(rows: Record<string, any>[]): string {
     }
   });
 
+  // Limits set by the owner have their own Back Desk screen and are never writable here.
+  const editableSetting = new RegExp(`^(?:business_[a-z_]{1,60}|receipt_[a-z0-9_]{1,60}|${policyKey})$`);
   app.post("/api/settings", requireAdmin, async (req, res) => {
     try {
+      const input = z.object({ key: z.string(), value: z.string().max(200000).or(z.record(z.string(), z.unknown())), description: z.string().max(300).nullish() }).safeParse(req.body);
+      if (!input.success) return res.status(400).json({message:"Invalid setting"});
+      if (!editableSetting.test(input.data.key)) return res.status(403).json({message:"This setting cannot be changed here"});
+      req.body = input.data;
       if(req.body.key===policyKey){
         const policy=parsePolicy(req.body.value);
         if(!policy)return res.status(400).json({message:"Invalid time limits"});
@@ -5269,16 +5309,28 @@ function toExcelXml(rows: Record<string, any>[]): string {
         req.body.value=logo;
       }
       const setting = await storage.upsertSetting({
-        ...req.body,
+        key: req.body.key, value: String(req.body.value), description: req.body.description,
         updatedBy: req.session.userId,
       });
+      await logActivity(req.session.userId, "updated setting", "settings", undefined, req.body.key, req.ip);
       res.json(setting);
     } catch (error) {
       res.status(500).json({ message: "Failed to update setting" });
     }
   });
 
-  // Expenses
+  // Expenses. Approval, author and branch are never taken from the request.
+  const expenseFields = z.object({
+    category: insertExpenseSchema.shape.category,
+    amount: z.union([z.string(), z.number()]).transform(String).refine(v => /^\d{1,8}(\.\d{1,2})?$/.test(v) && Number(v) > 0),
+    description: z.string().trim().min(1).max(500), vendor: z.string().trim().max(200).nullish(),
+    receiptUrl: z.string().trim().max(500).nullish(), notes: z.string().trim().max(2000).nullish(),
+    expenseDate: z.union([z.string(), z.date()]).transform(v => new Date(v)).refine(v => Number.isFinite(v.getTime())),
+  });
+  function manageableExpense(user: { id: number; role: string; shopId: number | null } | undefined, expense: { createdBy: number | null }) {
+    return !!user && (isAdminLikeRole(user.role) || expense.createdBy === user.id);
+  }
+  const lockedMessage = { code: "SETTLEMENT_LOCKED", message: "Cette période est clôturée. / This period is covered by an approved settlement." };
   app.get("/api/expenses", requireAuth, async (req, res) => {
     try {
       const user = await storage.getUser(req.session.userId!);
@@ -5297,7 +5349,7 @@ function toExcelXml(rows: Record<string, any>[]): string {
         return res.status(404).json({ message: "Expense not found" });
       }
       const user = await storage.getUser(req.session.userId!);
-      if (user?.role !== "admin" && expense.createdBy !== req.session.userId) {
+      if (!manageableExpense(user, expense)) {
         return res.status(403).json({ message: "Access denied" });
       }
       res.json(expense);
@@ -5311,12 +5363,7 @@ function toExcelXml(rows: Record<string, any>[]): string {
       if (!(await requireActionPermission(req, res, "expenses.create"))) return;
       const currentUser = await storage.getUser(req.session.userId!);
       if (!currentUser) return res.status(401).json({ message: "User not found" });
-      const parseResult = insertExpenseSchema.safeParse({
-        ...req.body,
-        expenseDate: new Date(req.body.expenseDate),
-        createdBy: req.session.userId,
-        shopId: await resolveWriteShopId(req, currentUser),
-      });
+      const parseResult = expenseFields.safeParse(req.body);
 
       if (!parseResult.success) {
         return res.status(400).json({ 
@@ -5325,7 +5372,9 @@ function toExcelXml(rows: Record<string, any>[]): string {
         });
       }
 
-      const expense = await storage.createExpense(parseResult.data);
+      const entry = { ...parseResult.data, createdBy: currentUser.id, shopId: await resolveWriteShopId(req, currentUser) };
+      if (await storage.settlementLocks(entry.shopId, entry.createdBy, entry.expenseDate)) return res.status(409).json(lockedMessage);
+      const expense = await storage.createExpense(entry);
       await logActivity(req.session.userId!, "created expense", "expense", expense.id, `${expense.category}: ${expense.amount} XOF`, req.ip);
 
       // Create notification for expense
@@ -5340,8 +5389,9 @@ function toExcelXml(rows: Record<string, any>[]): string {
 
       res.status(201).json(expense);
     } catch (error) {
-      console.error("Create expense error:", error);
-      res.status(500).json({ message: "Failed to create expense" });
+      const status = (error as any).status;
+      if (!status) console.error("Create expense error:", error);
+      res.status(status || 500).json({ message: status ? (error as Error).message : "Failed to create expense" });
     }
   });
 
@@ -5353,17 +5403,17 @@ function toExcelXml(rows: Record<string, any>[]): string {
         return res.status(404).json({ message: "Expense not found" });
       }
       const user = await storage.getUser(req.session.userId!);
-      if (user?.role !== "admin" && expense.createdBy !== req.session.userId) {
+      if (!manageableExpense(user, expense)) {
         return res.status(403).json({ message: "Access denied" });
       }
-      if (expense.isApproved && user?.role !== "admin") {
+      if (expense.isApproved && !isAdminLikeRole(user?.role)) {
         return res.status(403).json({ message: "Cannot edit approved expense" });
       }
-      const updateData = { ...req.body };
-      if (updateData.expenseDate) {
-        updateData.expenseDate = new Date(updateData.expenseDate);
-      }
-      const updated = await storage.updateExpense(parseInt(req.params.id), updateData);
+      const changes = expenseFields.partial().safeParse(req.body);
+      if (!changes.success) return res.status(400).json({ message: "Invalid expense data", errors: changes.error.flatten().fieldErrors });
+      for (const day of [expense.expenseDate, changes.data.expenseDate ?? expense.expenseDate])
+        if (await storage.settlementLocks(expense.shopId, expense.createdBy, day)) return res.status(409).json(lockedMessage);
+      const updated = await storage.updateExpense(expense.id, changes.data);
       await logActivity(req.session.userId!, "updated expense", "expense", expense.id, undefined, req.ip);
       res.json(updated);
     } catch (error) {
@@ -5379,13 +5429,14 @@ function toExcelXml(rows: Record<string, any>[]): string {
         return res.status(404).json({ message: "Expense not found" });
       }
       const user = await storage.getUser(req.session.userId!);
-      if (user?.role !== "admin" && expense.createdBy !== req.session.userId) {
+      if (!manageableExpense(user, expense)) {
         return res.status(403).json({ message: "Access denied" });
       }
-      if (expense.isApproved && user?.role !== "admin") {
+      if (expense.isApproved && !isAdminLikeRole(user?.role)) {
         return res.status(403).json({ message: "Cannot delete approved expense" });
       }
-      await storage.deleteExpense(parseInt(req.params.id));
+      if (await storage.settlementLocks(expense.shopId, expense.createdBy, expense.expenseDate)) return res.status(409).json(lockedMessage);
+      await storage.deleteExpense(expense.id);
       await logActivity(req.session.userId!, "deleted expense", "expense", expense.id, undefined, req.ip);
       res.json({ message: "Expense deleted" });
     } catch (error) {
@@ -5393,9 +5444,17 @@ function toExcelXml(rows: Record<string, any>[]): string {
     }
   });
 
-  app.post("/api/expenses/:id/approve", requireAdmin, async (req, res) => {
+  app.post("/api/expenses/:id/approve", requireAuth, async (req, res) => {
     try {
-      const expense = await storage.approveExpense(parseInt(req.params.id), req.session.userId!);
+      if (!(await requireActionPermission(req, res, "expenses.approve"))) return;
+      const user = await storage.getUser(req.session.userId!);
+      const pending = await storage.getExpense(Number(req.params.id));
+      // Staff given this permission approve their colleagues' expenses in their own branch, never their own.
+      if (pending && !isAdminLikeRole(user?.role) && pending.shopId !== user?.shopId) return res.status(404).json({ message: "Expense not found" });
+      if (pending && !isAdminLikeRole(user?.role) && pending.createdBy === user?.id) return res.status(403).json({ message: "Une autre personne doit approuver votre dépense. / Someone else must approve your own expense." });
+      if (pending?.isApproved) return res.json(pending);
+      if (pending && await storage.settlementLocks(pending.shopId, pending.createdBy, pending.expenseDate)) return res.status(409).json(lockedMessage);
+      const expense = pending && await storage.approveExpense(pending.id, req.session.userId!);
       if (!expense) {
         return res.status(404).json({ message: "Expense not found" });
       }
@@ -5457,6 +5516,14 @@ function toExcelXml(rows: Record<string, any>[]): string {
   });
 
   // Follow-up Routes
+  const followUpFields = insertFollowUpSchema.pick({ customerId:true, type:true, subject:true, notes:true, dueDate:true, status:true, assignedTo:true })
+    .extend({ subject: z.string().trim().min(1).max(300), dueDate: z.union([z.string(), z.date()]).transform(v => new Date(v)).refine(v => Number.isFinite(v.getTime())) });
+  async function scopedFollowUp(req: Request, res: Response) {
+    const [user, item] = await Promise.all([storage.getUser(req.session.userId!), storage.getFollowUp(Number(req.params.id))]);
+    const scope = user && await resolveRequestedShopId(req, user);
+    if (!item || !user || (scope ? item.shopId !== scope : !isAdminLikeRole(user.role))) { res.status(404).json({ message: "Follow-up not found" }); return; }
+    return item;
+  }
   app.get("/api/follow-ups", requireAuth, async (req, res) => {
     try {
       const currentUser = await storage.getUser(req.session.userId!);
@@ -5471,11 +5538,8 @@ function toExcelXml(rows: Record<string, any>[]): string {
 
   app.get("/api/follow-ups/:id", requireAuth, async (req, res) => {
     try {
-      const followUp = await storage.getFollowUp(parseInt(req.params.id));
-      if (!followUp) {
-        return res.status(404).json({ message: "Follow-up not found" });
-      }
-      res.json(followUp);
+      const followUp = await scopedFollowUp(req, res);
+      if (followUp) res.json(followUp);
     } catch (error) {
       console.error("Get follow-up error:", error);
       res.status(500).json({ message: "Failed to get follow-up" });
@@ -5484,6 +5548,7 @@ function toExcelXml(rows: Record<string, any>[]): string {
 
   app.get("/api/customers/:id/follow-ups", requireAuth, async (req, res) => {
     try {
+      if (!await scopedCustomer(req, res, Number(req.params.id))) return;
       const followUps = await storage.getCustomerFollowUps(parseInt(req.params.id));
       res.json(followUps);
     } catch (error) {
@@ -5494,17 +5559,12 @@ function toExcelXml(rows: Record<string, any>[]): string {
 
   app.post("/api/follow-ups", requireAuth, async (req, res) => {
     try {
-      // Parse dueDate string to Date object before validation
-      const bodyWithParsedDate = {
-        ...req.body,
-        dueDate: req.body.dueDate ? new Date(req.body.dueDate) : undefined,
-      };
-
-      const result = insertFollowUpSchema.safeParse(bodyWithParsedDate);
+      const result = followUpFields.safeParse(req.body);
       if (!result.success) {
         return res.status(400).json({ message: "Invalid data", errors: result.error.issues });
       }
 
+      if (!await scopedCustomer(req, res, result.data.customerId)) return;
       const currentUser = await storage.getUser(req.session.userId!);
       const followUp = await storage.createFollowUp({
         ...result.data,
@@ -5534,13 +5594,12 @@ function toExcelXml(rows: Record<string, any>[]): string {
 
   app.put("/api/follow-ups/:id", requireAuth, async (req, res) => {
     try {
-      // Parse dueDate string to Date object if provided
-      const updateData = {
-        ...req.body,
-        dueDate: req.body.dueDate ? new Date(req.body.dueDate) : undefined,
-      };
-
-      const followUp = await storage.updateFollowUp(parseInt(req.params.id), updateData);
+      const existing = await scopedFollowUp(req, res);
+      if (!existing) return;
+      const changes = followUpFields.partial().safeParse(req.body);
+      if (!changes.success) return res.status(400).json({ message: "Invalid data", errors: changes.error.issues });
+      if (changes.data.customerId !== undefined && changes.data.customerId !== existing.customerId && !await scopedCustomer(req, res, changes.data.customerId)) return;
+      const followUp = await storage.updateFollowUp(existing.id, changes.data);
       if (!followUp) {
         return res.status(404).json({ message: "Follow-up not found" });
       }
@@ -5554,6 +5613,7 @@ function toExcelXml(rows: Record<string, any>[]): string {
 
   app.post("/api/follow-ups/:id/complete", requireAuth, async (req, res) => {
     try {
+      if (!await scopedFollowUp(req, res)) return;
       const followUp = await storage.completeFollowUp(parseInt(req.params.id), req.session.userId!);
       if (!followUp) {
         return res.status(404).json({ message: "Follow-up not found" });
@@ -5568,6 +5628,7 @@ function toExcelXml(rows: Record<string, any>[]): string {
 
   app.delete("/api/follow-ups/:id", requireAuth, async (req, res) => {
     try {
+      if (!await scopedFollowUp(req, res)) return;
       await storage.deleteFollowUp(parseInt(req.params.id));
       await logActivity(req.session.userId, "deleted follow-up", "follow_up", parseInt(req.params.id));
       res.json({ message: "Follow-up deleted" });
@@ -5577,10 +5638,19 @@ function toExcelXml(rows: Record<string, any>[]): string {
     }
   });
 
-  // Appointment Routes
+  // Appointment Routes. The branch comes from the customer, or from the person who created it.
+  const moment = z.union([z.string(), z.date()]).transform(v => new Date(v)).refine(v => Number.isFinite(v.getTime()));
+  const appointmentFields = insertAppointmentSchema.pick({ customerId:true, title:true, description:true, location:true, status:true, assignedTo:true })
+    .extend({ title: z.string().trim().min(1).max(300), startTime: moment, endTime: moment });
+  async function appointmentScope(req: Request) { return resolveRequestedShopId(req, (await storage.getUser(req.session.userId!))!); }
+  async function scopedAppointment(req: Request, res: Response) {
+    const item = (await storage.getAllAppointments(await appointmentScope(req))).find(a => a.id === Number(req.params.id));
+    if (!item) res.status(404).json({ message: "Appointment not found" });
+    return item;
+  }
   app.get("/api/appointments", requireAuth, async (req, res) => {
     try {
-      const appointments = await storage.getAllAppointments();
+      const appointments = await storage.getAllAppointments(await appointmentScope(req));
       res.json(appointments);
     } catch (error) {
       console.error("Get appointments error:", error);
@@ -5590,11 +5660,8 @@ function toExcelXml(rows: Record<string, any>[]): string {
 
   app.get("/api/appointments/:id", requireAuth, async (req, res) => {
     try {
-      const appointment = await storage.getAppointment(parseInt(req.params.id));
-      if (!appointment) {
-        return res.status(404).json({ message: "Appointment not found" });
-      }
-      res.json(appointment);
+      const appointment = await scopedAppointment(req, res);
+      if (appointment) res.json(appointment);
     } catch (error) {
       console.error("Get appointment error:", error);
       res.status(500).json({ message: "Failed to get appointment" });
@@ -5603,6 +5670,7 @@ function toExcelXml(rows: Record<string, any>[]): string {
 
   app.get("/api/customers/:id/appointments", requireAuth, async (req, res) => {
     try {
+      if (!await scopedCustomer(req, res, Number(req.params.id))) return;
       const appointments = await storage.getCustomerAppointments(parseInt(req.params.id));
       res.json(appointments);
     } catch (error) {
@@ -5613,11 +5681,12 @@ function toExcelXml(rows: Record<string, any>[]): string {
 
   app.post("/api/appointments", requireAuth, async (req, res) => {
     try {
-      const result = insertAppointmentSchema.safeParse(req.body);
+      const result = appointmentFields.safeParse(req.body);
       if (!result.success) {
         return res.status(400).json({ message: "Invalid data", errors: result.error.issues });
       }
 
+      if (result.data.customerId && !await scopedCustomer(req, res, result.data.customerId)) return;
       const appointment = await storage.createAppointment({
         ...result.data,
         createdBy: req.session.userId!,
@@ -5633,7 +5702,10 @@ function toExcelXml(rows: Record<string, any>[]): string {
 
   app.put("/api/appointments/:id", requireAuth, async (req, res) => {
     try {
-      const appointment = await storage.updateAppointment(parseInt(req.params.id), req.body);
+      if (!await scopedAppointment(req, res)) return;
+      const changes = appointmentFields.partial().safeParse(req.body);
+      if (!changes.success) return res.status(400).json({ message: "Invalid data", errors: changes.error.issues });
+      const appointment = await storage.updateAppointment(parseInt(req.params.id), changes.data);
       if (!appointment) {
         return res.status(404).json({ message: "Appointment not found" });
       }
@@ -5647,6 +5719,7 @@ function toExcelXml(rows: Record<string, any>[]): string {
 
   app.delete("/api/appointments/:id", requireAuth, async (req, res) => {
     try {
+      if (!await scopedAppointment(req, res)) return;
       await storage.deleteAppointment(parseInt(req.params.id));
       await logActivity(req.session.userId, "deleted appointment", "appointment", parseInt(req.params.id));
       res.json({ message: "Appointment deleted" });
@@ -5680,7 +5753,7 @@ function toExcelXml(rows: Record<string, any>[]): string {
   app.get("/api/custom-pages/:id", requireAuth, async (req, res) => {
     try {
       const page = await storage.getCustomPage(parseInt(req.params.id));
-      if (!page) {
+      if (!page || (!page.isPublished && !isAdminLikeRole((await storage.getUser(req.session.userId!))?.role))) {
         return res.status(404).json({ message: "Page not found" });
       }
       res.json(page);
@@ -5693,7 +5766,7 @@ function toExcelXml(rows: Record<string, any>[]): string {
   app.get("/api/custom-pages/slug/:slug", requireAuth, async (req, res) => {
     try {
       const page = await storage.getCustomPageBySlug(req.params.slug);
-      if (!page) {
+      if (!page || (!page.isPublished && !isAdminLikeRole((await storage.getUser(req.session.userId!))?.role))) {
         return res.status(404).json({ message: "Page not found" });
       }
       res.json(page);
@@ -5725,7 +5798,9 @@ function toExcelXml(rows: Record<string, any>[]): string {
 
   app.put("/api/custom-pages/:id", requireAdmin, async (req, res) => {
     try {
-      const page = await storage.updateCustomPage(parseInt(req.params.id), req.body);
+      const changes = insertCustomPageSchema.partial().omit({ createdBy: true }).safeParse(req.body);
+      if (!changes.success) return res.status(400).json({ message: "Invalid data", errors: changes.error.issues });
+      const page = await storage.updateCustomPage(parseInt(req.params.id), changes.data);
       if (!page) {
         return res.status(404).json({ message: "Page not found" });
       }
@@ -5944,6 +6019,7 @@ function toExcelXml(rows: Record<string, any>[]): string {
   // Customer Custom Field Values
   app.get("/api/customers/:customerId/custom-fields", requireAuth, async (req, res) => {
     try {
+      if (!await scopedCustomer(req, res, Number(req.params.customerId))) return;
       const values = await storage.getCustomerCustomFieldValues(parseInt(req.params.customerId));
       res.json(values);
     } catch (error) {
@@ -6003,7 +6079,7 @@ function toExcelXml(rows: Record<string, any>[]): string {
         lastName: z.string().min(1).optional(),
         phone: z.string().optional().nullable(),
         currentPassword: z.string().optional(),
-        newPassword: z.string().min(6).optional(),
+        newPassword: z.string().min(8).max(72).optional(),
       }).refine(data => {
         if (data.newPassword && !data.currentPassword) {
           return false;
@@ -6268,7 +6344,8 @@ app.post("/api/stock-movements", requireAuth, async (req, res) => {
 
   app.get("/api/debtors/:customerId/sales", requireAuth, async (req, res) => {
     try {
-      const customerId = parseInt(req.params.customerId);
+      const customerId = Number(req.params.customerId);
+      if (!await scopedCustomer(req, res, customerId)) return;
       const rows = await storage.getCustomerOutstandingSales(customerId);
       res.json(rows);
     } catch (error) {
@@ -6328,9 +6405,10 @@ app.post("/api/stock-movements", requireAuth, async (req, res) => {
 
   app.post("/api/manual-debts", requireAuth, async (req: any, res) => {
     try {
+      if (!(await requireActionPermission(req, res, "payments.create"))) return;
       const payload = {
         ...req.body,
-        createdBy: req.session.userId || req.user?.id || null,
+        createdBy: req.session.userId,
         shopId: await resolveWriteShopId(req, await storage.getUser(req.session.userId!)),
       };
 
@@ -6338,7 +6416,7 @@ app.post("/api/stock-movements", requireAuth, async (req, res) => {
       res.status(201).json(row);
     } catch (error: any) {
       console.error("Create manual debt error:", error);
-      res.status(400).json({ message: error.message || "Failed to create manual debt" });
+      res.status(error.code ? 500 : 400).json({ message: error.code || !error.message ? "Failed to create manual debt" : error.message });
     }
   });
 
@@ -6374,14 +6452,15 @@ app.post("/api/stock-movements", requireAuth, async (req, res) => {
       res.status(201).json(row);
     } catch (error: any) {
       console.error("Create manual debt payment error:", error);
-      res.status(400).json({ message: error.message || "Failed to record payment" });
+      res.status(error.code ? 500 : 400).json({ message: error.code || !error.message ? "Failed to record payment" : error.message });
     }
   });
 
   // Settlement History
   app.get("/api/settlement-history", requireAuth, async (req, res) => {
     try {
-      const { userId } = req.query;
+      const viewer = await storage.getUser(req.session.userId!);
+      const userId = isAdminLikeRole(viewer?.role) ? req.query.userId : String(viewer!.id);
       let history;
       
       if (userId) {
@@ -6400,7 +6479,8 @@ app.post("/api/stock-movements", requireAuth, async (req, res) => {
   app.get("/api/settlement-history/:id", requireAuth, async (req, res) => {
     try {
       const settlement = await storage.getSettlementHistoryById(parseInt(req.params.id));
-      if (!settlement) {
+      const viewer = await storage.getUser(req.session.userId!);
+      if (!settlement || (!isAdminLikeRole(viewer?.role) && settlement.userId !== viewer?.id)) {
         return res.status(404).json({ message: "Settlement not found" });
       }
       res.json(settlement);

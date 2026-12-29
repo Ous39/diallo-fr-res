@@ -87,7 +87,7 @@
 }
 @container records (width < 680px) {
   .workspace .module-page .page-header{display:flex;align-items:center;flex-flow:row wrap;gap:6px}
-  .workspace .module-page .page-header h1{font-size:19px;line-height:1.14}
+  .workspace .module-page .page-header h1{font-size:19px;line-height:1.14;overflow-wrap:normal;hyphens:manual}
   .module-page .page-header>div:first-child{flex:1 0 min-content}
   .module-page .page-header>div:last-child{width:auto;flex-wrap:wrap;gap:5px}
   .module-page .page-header button{padding:6px 9px;gap:5px;font-size:12px;line-height:1.22}

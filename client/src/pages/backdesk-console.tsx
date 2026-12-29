@@ -1,7 +1,10 @@
+import { quantity } from "@/lib/units";
 import { useResultsStart } from "@/hooks/use-results-start";
 import { preferences } from "@/lib/preferences";
 import { requestText } from "@/lib/confirm-action";
-import { t } from "@/lib/language";
+import { language, t } from "@/lib/language";
+import { consoleText } from "@/lib/console-text";
+import { formatGMD } from "@/components/currency-display";
 import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { useLocation } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -160,6 +163,7 @@ type ClientControls = {
   adminUserCreationLimit: number;
   adminCanCreateAdmins: boolean;
   adminAdminCreationLimit: number;
+  devices: { all?: number; users?: Record<string, number> };
   admins: { id: number; name: string; email: string; createdUsers: number; createdAdmins: number }[];
 };
 
@@ -242,7 +246,7 @@ function getRelativeTime(date: Date): string {
   if (diffMins < 60) return `${diffMins} minute${diffMins === 1 ? "" : "s"} ago`;
   if (diffHours < 24) return `${diffHours} hour${diffHours === 1 ? "" : "s"} ago`;
   if (diffDays < 7) return `${diffDays} day${diffDays === 1 ? "" : "s"} ago`;
-  return date.toLocaleDateString();
+  return date.toLocaleDateString(language === "fr" ? "fr-SN" : "en-GB");
 }
 
 function convertToCSV(data: Record<string, any>[], filename: string) {
@@ -284,10 +288,10 @@ const DeleteConfirmDialog = ({ open, onOpenChange, inspection, onConfirm, isPend
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2 text-destructive">
           <AlertTriangle className="h-5 w-5" />
-          Confirm Deletion
+          {t("Confirm Deletion")}
         </DialogTitle>
         <DialogDescription>
-          This action will be logged with the Back Desk complaint system.
+          {t("This action will be logged with the Back Desk complaint system.")}
         </DialogDescription>
       </DialogHeader>
       <div className="space-y-4">
@@ -299,15 +303,15 @@ const DeleteConfirmDialog = ({ open, onOpenChange, inspection, onConfirm, isPend
               ) : (
                 <XCircle className="h-4 w-4 text-destructive" />
               )}
-              Mode: {inspection.deletePlan.mode}
+              {t("Mode:")} {inspection.deletePlan.mode}
             </div>
             <p className="text-sm text-muted-foreground">{inspection.deletePlan.message}</p>
             {inspection.dependencies?.length ? (
               <div className="space-y-1 mt-2">
-                <p className="text-xs font-medium">Linked records that will be affected:</p>
+                <p className="text-xs font-medium">{t("Linked records that will be affected:")}</p>
                 {inspection.dependencies.map((dep: { table: string; column: string; count: number }) => (
                   <div key={`${dep.table}-${dep.column}`} className="text-xs text-muted-foreground">
-                    • {dep.table}.{dep.column} — {dep.count} record(s)
+                    • {dep.table}.{dep.column} — {dep.count} {t("record(s)")}
                   </div>
                 ))}
               </div>
@@ -315,14 +319,14 @@ const DeleteConfirmDialog = ({ open, onOpenChange, inspection, onConfirm, isPend
           </div>
         )}
         <div className="text-sm text-muted-foreground">
-          Are you sure you want to delete this record? This action cannot be undone.
+          {t("Are you sure you want to delete this record? This action cannot be undone.")}
         </div>
       </div>
       <DialogFooter>
         <Button variant="outline" onClick={() => onOpenChange(false)}>{t("Annuler")}</Button>
         <Button variant="destructive" onClick={onConfirm} disabled={isPending}>
           {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Confirm Delete
+          {t("Confirm Delete")}
         </Button>
       </DialogFooter>
     </DialogContent>
@@ -337,27 +341,27 @@ const BatchDeleteDialog = ({ open, onOpenChange, count, onConfirm, isPending }: 
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-destructive">
             <Trash2 className="h-5 w-5" />
-            Batch Delete {count} Records
+            {t("Batch Delete")} {count} {t("Records")}
           </DialogTitle>
           <DialogDescription>
-            Provide a single complaint reason that will be applied to all deletions.
+            {t("Provide a single complaint reason that will be applied to all deletions.")}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <Input
-            placeholder="Reason for batch deletion"
+            placeholder={t("Reason for batch deletion")}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
           />
           <div className="text-sm text-muted-foreground">
-            This action will delete {count} record(s) and cannot be undone.
+            {t("This action will delete")} {count} {t("record(s) and cannot be undone.")}
           </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>{t("Annuler")}</Button>
           <Button variant="destructive" onClick={() => onConfirm(reason)} disabled={isPending || !reason.trim()}>
             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Delete All
+            {t("Delete All")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -471,7 +475,7 @@ export default function BackDeskConsolePage() {
     queryKey: ["/api/backdesk/table", selectedTable],
     queryFn: async () => {
       const res = await fetch(`/api/backdesk/table/${selectedTable}`, { credentials: "include" });
-      if (!res.ok) throw new Error("Failed to load table data");
+      if (!res.ok) throw new Error(t("Failed to load table data"));
       return res.json();
     },
     enabled: isBackDesk && !!selectedTable,
@@ -492,7 +496,7 @@ export default function BackDeskConsolePage() {
     queryKey: ["/api/backdesk/table-template", selectedTable],
     queryFn: async () => {
       const res = await fetch(`/api/backdesk/table/${selectedTable}/template`, { credentials: "include" });
-      if (!res.ok) throw new Error("Failed to load template");
+      if (!res.ok) throw new Error(t("Failed to load template"));
       return res.json();
     },
     enabled: isBackDesk && !!selectedTable,
@@ -523,7 +527,7 @@ export default function BackDeskConsolePage() {
     const term = tableSearch.trim().toLowerCase();
     if (!term) return databaseTables;
     return databaseTables.filter((table) =>
-      [table.label, table.tableName, table.module ?? ""].some((value) =>
+      [consoleText(table.label), table.label, table.tableName, table.module ?? ""].some((value) =>
         value.toLowerCase().includes(term)
       )
     );
@@ -564,7 +568,7 @@ export default function BackDeskConsolePage() {
     return {
       total: corrections.length,
       last7Days: last7Days.length,
-      topAction: Object.entries(actionCounts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "No actions yet",
+      topAction: Object.entries(actionCounts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? t("No actions yet"),
     };
   }, [corrections]);
 
@@ -647,10 +651,10 @@ export default function BackDeskConsolePage() {
       queryClient.invalidateQueries({ queryKey: ["/api/backdesk/client-controls"] });
       queryClient.invalidateQueries({ queryKey: ["/api/shops/access-control"] });
       queryClient.invalidateQueries({ queryKey: ["/api/shops"] });
-      toast({ title: "Back Desk controls saved" });
+      toast({ title: t("Back Desk controls saved") });
     },
     onError: (error: Error) => {
-      toast({ title: "Failed to save Back Desk controls", description: error.message, variant: "destructive" });
+      toast({ title: t("Failed to save Back Desk controls"), description: error.message, variant: "destructive" });
     },
   });
 
@@ -661,7 +665,7 @@ export default function BackDeskConsolePage() {
         throw new Error(`Invalid JSON: ${validation.error} at line ${validation.line}, column ${validation.column}`);
       }
       const parsed = JSON.parse(editorText);
-      if (!selectedTable) throw new Error("Select a table first");
+      if (!selectedTable) throw new Error(t("Select a table first"));
       const url = editingId === null
         ? `/api/backdesk/table/${selectedTable}`
         : `/api/backdesk/table/${selectedTable}/${editingId}`;
@@ -675,11 +679,11 @@ export default function BackDeskConsolePage() {
       setComplaint("");
       setJsonError(null);
       if (editingId === null) setEditorText("{}");
-      toast({ title: editingId === null ? "Record created" : "Record updated" });
+      toast({ title: editingId === null ? t("Record created") : t("Record updated") });
       setDeleteInspection(null);
     },
     onError: (error: any) => {
-      toast({ variant: "destructive", title: editingId === null ? "Create failed" : "Update failed", description: error.message });
+      toast({ variant: "destructive", title: editingId === null ? t("Create failed") : t("Update failed"), description: error.message });
     },
   });
 
@@ -694,12 +698,12 @@ export default function BackDeskConsolePage() {
     onSuccess: (result: any) => {
       queryClient.invalidateQueries({ queryKey: ["/api/backdesk/table", selectedTable] });
       queryClient.invalidateQueries({ queryKey: ["/api/backdesk/corrections"] });
-      toast({ title: result?.softDeleted ? "Safe correction applied" : "Record deleted", description: result?.message });
+      toast({ title: result?.softDeleted ? t("Safe correction applied") : t("Record deleted"), description: result?.message });
       setShowDeleteDialog(false);
       setPendingDelete(null);
     },
     onError: (error: any) => {
-      toast({ variant: "destructive", title: "Delete failed", description: error.message });
+      toast({ variant: "destructive", title: t("Delete failed"), description: error.message });
       setShowDeleteDialog(false);
     },
   });
@@ -710,7 +714,7 @@ export default function BackDeskConsolePage() {
       const results: unknown[] = [];
       for (const id of ids) {
         const res = await apiRequest("DELETE", `/api/backdesk/table/${selectedTable}/${id}`, {
-          complaint: reason || "Batch deletion",
+          complaint: reason || t("Batch deletion"),
         });
         results.push(await res.json());
       }
@@ -725,7 +729,7 @@ export default function BackDeskConsolePage() {
       toast({ title: `Deleted ${selectedRecordIds.size} records` });
     },
     onError: (error: Error) => {
-      toast({ variant: "destructive", title: "Batch delete failed", description: error.message });
+      toast({ variant: "destructive", title: t("Batch delete failed"), description: error.message });
     },
   });
 
@@ -754,7 +758,7 @@ export default function BackDeskConsolePage() {
     refetchDiagnostics();
     refetchAdvancedInsights();
     setLastRefresh(new Date());
-    toast({ title: "Refreshed", description: "Latest data loaded" });
+    toast({ title: t("Refreshed"), description: t("Latest data loaded") });
   };
 
   const formatJSON = () => {
@@ -777,7 +781,7 @@ export default function BackDeskConsolePage() {
       preferences.setItem("backdesk-templates", JSON.stringify(newTemplates));
       toast({ title: `Template "${name}" saved` });
     } catch (err: any) {
-      toast({ variant: "destructive", title: "Invalid JSON", description: err.message });
+      toast({ variant: "destructive", title: t("Invalid JSON"), description: err.message });
     }
   };
 
@@ -806,7 +810,7 @@ export default function BackDeskConsolePage() {
     if (tableData?.records.length) {
       convertToCSV(tableData.records, `${selectedTable}-records-${new Date().toISOString()}`);
     } else {
-      toast({ title: "No records to export" });
+      toast({ title: t("No records to export") });
     }
   };
 
@@ -836,8 +840,8 @@ export default function BackDeskConsolePage() {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Back Desk only</CardTitle>
-          <CardDescription>This console is only available to the Back Desk role.</CardDescription>
+          <CardTitle>{t("Back Desk only")}</CardTitle>
+          <CardDescription>{t("This console is only available to the Back Desk role.")}</CardDescription>
         </CardHeader>
       </Card>
     );
@@ -847,56 +851,56 @@ export default function BackDeskConsolePage() {
     <TooltipProvider>
       <div className="page-shell space-y-5 sm:space-y-6">
         <PageHeader
-          title="Back Desk Console"
-          description="Complaint-based correction center for fixing records across the whole system."
+          title={t("Back Desk Console")}
+          description={t("Complaint-based correction center for fixing records across the whole system.")}
           action={{
-            label: "Refresh All",
+            label: t("Refresh All"),
             onClick: handleRefresh,
             icon: RefreshCcw
           }}
         />
         <div className="text-xs text-muted-foreground">
-          Last refresh: {lastRefresh.toLocaleTimeString()}
+          {t("Last refresh:")} {lastRefresh.toLocaleTimeString(language === "fr" ? "fr-SN" : "en-GB")}
         </div>
         <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
           <Card className="overflow-hidden border-primary/20">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2"><Activity className="h-5 w-5" /> Live Business Control Center</CardTitle>
-              <CardDescription>High-level operational signals for Back Desk before making corrections.</CardDescription>
+              <CardTitle className="flex items-center gap-2"><Activity className="h-5 w-5" /> {t("Live Business Control Center")}</CardTitle>
+              <CardDescription>{t("High-level operational signals for Back Desk before making corrections.")}</CardDescription>
             </CardHeader>
-            <CardContent className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <CardContent className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
               <div className="rounded-lg border bg-background p-3">
                 <div className="flex items-center gap-2 text-xs text-muted-foreground"><Building2 className="h-3.5 w-3.5" />{t("Branches")}</div>
                 <div className="mt-1 text-2xl font-bold">{overview?.totals.activeBranches ?? "—"}</div>
-                <p className="text-xs text-muted-foreground">Active of {overview?.totals.branches ?? "—"}</p>
+                <p className="text-xs text-muted-foreground">{t("Active of")} {overview?.totals.branches ?? "—"}</p>
               </div>
               <div className="rounded-lg border bg-background p-3">
-                <div className="flex items-center gap-2 text-xs text-muted-foreground"><Users className="h-3.5 w-3.5" /> Staff users</div>
+                <div className="flex items-center gap-2 text-xs text-muted-foreground"><Users className="h-3.5 w-3.5" /> {t("Staff users")}</div>
                 <div className="mt-1 text-2xl font-bold">{overview?.totals.activeUsers ?? "—"}</div>
-                <p className="text-xs text-muted-foreground">Active of {overview?.totals.users ?? "—"}</p>
+                <p className="text-xs text-muted-foreground">{t("Active of")} {overview?.totals.users ?? "—"}</p>
               </div>
               <div className="rounded-lg border bg-background p-3">
                 <div className="flex items-center gap-2 text-xs text-muted-foreground"><PackageSearch className="h-3.5 w-3.5" />{t("Products")}</div>
                 <div className="mt-1 text-2xl font-bold">{overview?.totals.activeProducts ?? "—"}</div>
-                <p className="text-xs text-muted-foreground">Low stock: {overview?.totals.lowStockProducts ?? "—"}</p>
+                <p className="text-xs text-muted-foreground">{t("Low stock:")} {overview?.totals.lowStockProducts ?? "—"}</p>
               </div>
               <div className="rounded-lg border bg-background p-3">
-                <div className="flex items-center gap-2 text-xs text-muted-foreground"><WalletCards className="h-3.5 w-3.5" /> Today cash flow</div>
-                <div className="mt-1 text-lg font-bold">D{Number(overview?.totals.todayPayments ?? 0).toFixed(2)}</div>
-                <p className="text-xs text-muted-foreground">Sales D{Number(overview?.totals.todaySales ?? 0).toFixed(2)}</p>
+                <div className="flex items-center gap-2 text-xs text-muted-foreground"><WalletCards className="h-3.5 w-3.5" /> {t("Today cash flow")}</div>
+                <div className="mt-1 text-lg font-bold">{formatGMD(overview?.totals.todayPayments ?? 0)}</div>
+                <p className="text-xs text-muted-foreground">{t("Sales")} {formatGMD(overview?.totals.todaySales ?? 0)}</p>
               </div>
               <div className="rounded-lg border bg-background p-3 sm:col-span-2 xl:col-span-4">
                 <div className="mb-2 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 text-sm font-medium"><FileWarning className="h-4 w-4" /> Risk flags</div>
-                  <Badge variant={overview?.riskFlags?.length ? "destructive" : "secondary"}>{overview?.riskFlags?.length ?? 0} active</Badge>
+                  <div className="flex items-center gap-2 text-sm font-medium"><FileWarning className="h-4 w-4" /> {t("Risk flags")}</div>
+                  <Badge variant={overview?.riskFlags?.length ? "destructive" : "secondary"}>{overview?.riskFlags?.length ?? 0} {t("active")}</Badge>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {(overview?.riskFlags ?? []).map((flag) => (
                     <Badge key={flag.key} variant={flag.severity === "critical" ? "destructive" : "outline"}>
-                      {flag.label}: {flag.count}
+                      {consoleText(flag.label)}: {flag.count}
                     </Badge>
                   ))}
-                  {overview && overview.riskFlags.length === 0 && <span className="text-sm text-muted-foreground">No major risk flags found.</span>}
+                  {overview && overview.riskFlags.length === 0 && <span className="text-sm text-muted-foreground">{t("No major risk flags found.")}</span>}
                   {!overview && <Skeleton className="h-6 w-40" />}
                 </div>
               </div>
@@ -905,30 +909,30 @@ export default function BackDeskConsolePage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2"><ServerCog className="h-5 w-5" /> System Diagnostics</CardTitle>
-              <CardDescription>Production-readiness checks and runtime status.</CardDescription>
+              <CardTitle className="flex items-center gap-2"><ServerCog className="h-5 w-5" /> {t("System Diagnostics")}</CardTitle>
+              <CardDescription>{t("Production-readiness checks and runtime status.")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="grid grid-cols-1 gap-2 text-center sm:grid-cols-3">
-                <div className="rounded-md border p-2"><div className="text-lg font-bold">{diagnosticSummary.healthy}</div><div className="text-xs text-muted-foreground">Healthy</div></div>
-                <div className="rounded-md border p-2"><div className="text-lg font-bold">{diagnosticSummary.warnings}</div><div className="text-xs text-muted-foreground">Warnings</div></div>
-                <div className="rounded-md border p-2"><div className="text-lg font-bold">{diagnosticSummary.critical}</div><div className="text-xs text-muted-foreground">Critical</div></div>
+                <div className="rounded-md border p-2"><div className="text-lg font-bold">{diagnosticSummary.healthy}</div><div className="text-xs text-muted-foreground">{t("Healthy")}</div></div>
+                <div className="rounded-md border p-2"><div className="text-lg font-bold">{diagnosticSummary.warnings}</div><div className="text-xs text-muted-foreground">{t("Warnings")}</div></div>
+                <div className="rounded-md border p-2"><div className="text-lg font-bold">{diagnosticSummary.critical}</div><div className="text-xs text-muted-foreground">{t("Critical")}</div></div>
               </div>
               <div className="rounded-md bg-muted/50 p-3 text-xs text-muted-foreground">
-                <div>Env: <span className="font-medium text-foreground">{diagnostics?.environment ?? "—"}</span></div>
-                <div>Node: <span className="font-medium text-foreground">{diagnostics?.nodeVersion ?? "—"}</span></div>
-                <div>Uptime: <span className="font-medium text-foreground">{diagnostics ? `${Math.floor(diagnostics.uptimeSeconds / 60)} min` : "—"}</span></div>
-                <div>Memory: <span className="font-medium text-foreground">{diagnostics ? `${diagnostics.memory.heapUsedMb}/${diagnostics.memory.heapTotalMb} MB heap` : "—"}</span></div>
+                <div>{t("Env:")} <span className="font-medium text-foreground">{diagnostics?.environment ?? "—"}</span></div>
+                <div>{t("Node:")} <span className="font-medium text-foreground">{diagnostics?.nodeVersion ?? "—"}</span></div>
+                <div>{t("Uptime:")} <span className="font-medium text-foreground">{diagnostics ? `${Math.floor(diagnostics.uptimeSeconds / 60)} min` : "—"}</span></div>
+                <div>{t("Memory:")} <span className="font-medium text-foreground">{diagnostics ? `${diagnostics.memory.heapUsedMb}/${diagnostics.memory.heapTotalMb} MB heap` : "—"}</span></div>
               </div>
               <ScrollArea className="h-36 pr-3">
                 <div className="space-y-2">
                   {(diagnostics?.checks ?? []).map((check) => (
                     <div key={check.key} className="rounded-md border p-2">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-medium">{check.label}</span>
-                        <Badge variant={check.status === "critical" ? "destructive" : check.status === "warning" ? "outline" : "secondary"}>{check.status}</Badge>
+                        <span className="text-sm font-medium">{consoleText(check.label)}</span>
+                        <Badge variant={check.status === "critical" ? "destructive" : check.status === "warning" ? "outline" : "secondary"}>{consoleText(check.status)}</Badge>
                       </div>
-                      <p className="mt-1 text-xs text-muted-foreground">{check.message}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{consoleText(check.message)}</p>
                     </div>
                   ))}
                   {!diagnostics && <Skeleton className="h-20 w-full" />}
@@ -938,51 +942,50 @@ export default function BackDeskConsolePage() {
           </Card>
         </div>
         <div className="grid gap-4 md:grid-cols-3 xl:grid-cols-6">
-          <StatsCard label="Modules" value={capability?.modules.length ?? 0} loading={!capability} />
-          <StatsCard label="Editable tables" value={editableTables.length} loading={!capability} />
-          <StatsCard label="Database tables" value={databaseTables.length} loading={databaseTables.length === 0} />
-          <StatsCard label="Total corrections" value={correctionSummary.total} loading={corrections.length === 0} />
-          <StatsCard label="Last 7 days" value={correctionSummary.last7Days} loading={corrections.length === 0} />
-          <StatsCard label="Top action" value={correctionSummary.topAction} loading={corrections.length === 0} />
+          <StatsCard label={t("Modules")} value={capability?.modules.length ?? 0} loading={!capability} />
+          <StatsCard label={t("Editable tables")} value={editableTables.length} loading={!capability} />
+          <StatsCard label={t("Database tables")} value={databaseTables.length} loading={databaseTables.length === 0} />
+          <StatsCard label={t("Total corrections")} value={correctionSummary.total} loading={corrections.length === 0} />
+          <StatsCard label={t("Last 7 days")} value={correctionSummary.last7Days} loading={corrections.length === 0} />
+          <StatsCard label={t("Top action")} value={correctionSummary.topAction} loading={corrections.length === 0} />
         </div>
         <Card className="border-primary/20 bg-primary/5">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5" /> Advanced Back Desk Control</CardTitle>
+            <CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5" /> {t("Advanced Back Desk Control")}</CardTitle>
             <CardDescription>
-              Back Desk can now inspect branch setup, products/pricing, notifications, sales, payments, expenses, orders, settlements, and safe correction logs from one place.
-              User records are visible for auditing but should be managed from the Users page so passwords and roles stay safe.
+              {t("Back Desk can now inspect branch setup, products/pricing, notifications, sales, payments, expenses, orders, settlements, and safe correction logs from one place. User records are visible for auditing but should be managed from the Users page so passwords and roles stay safe.")}
             </CardDescription>
           </CardHeader>
         </Card>
         <div className="grid gap-4 xl:grid-cols-[0.9fr_1.1fr]">
           <Card className="border-blue-200/60 dark:border-blue-900/40">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2"><ServerCog className="h-5 w-5" /> Advanced system intelligence</CardTitle>
-              <CardDescription>Automated checks for finance, inventory, access, settlements, expenses, and branding.</CardDescription>
+              <CardTitle className="flex items-center gap-2"><ServerCog className="h-5 w-5" /> {t("Advanced system intelligence")}</CardTitle>
+              <CardDescription>{t("Automated checks for finance, inventory, access, settlements, expenses, and branding.")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="rounded-lg border bg-background p-3 text-center">
-                  <div className="text-xs text-muted-foreground">Health score</div>
+                  <div className="text-xs text-muted-foreground">{t("Health score")}</div>
                   <div className="mt-1 text-3xl font-bold">{advancedInsights?.healthScore ?? "—"}</div>
                   <div className="text-[11px] text-muted-foreground">/ 100</div>
                 </div>
                 <div className="rounded-lg border bg-background p-3 text-center">
-                  <div className="text-xs text-muted-foreground">Critical</div>
+                  <div className="text-xs text-muted-foreground">{t("Critical")}</div>
                   <div className="mt-1 text-3xl font-bold text-destructive">{advancedInsights?.criticalCount ?? "—"}</div>
-                  <div className="text-[11px] text-muted-foreground">needs action</div>
+                  <div className="text-[11px] text-muted-foreground">{t("needs action")}</div>
                 </div>
                 <div className="rounded-lg border bg-background p-3 text-center">
-                  <div className="text-xs text-muted-foreground">Warnings</div>
+                  <div className="text-xs text-muted-foreground">{t("Warnings")}</div>
                   <div className="mt-1 text-3xl font-bold text-amber-600">{advancedInsights?.warningCount ?? "—"}</div>
-                  <div className="text-[11px] text-muted-foreground">review soon</div>
+                  <div className="text-[11px] text-muted-foreground">{t("review soon")}</div>
                 </div>
               </div>
 
               <div className="rounded-lg border p-3">
                 <div className="mb-2 flex items-center justify-between">
-                  <div className="font-medium">Top correction tables</div>
-                  <Badge variant="outline">30 days</Badge>
+                  <div className="font-medium">{t("Top correction tables")}</div>
+                  <Badge variant="outline">{t("30 days")}</Badge>
                 </div>
                 <div className="space-y-2">
                   {(advancedInsights?.topCorrectionTables ?? []).map((row) => (
@@ -991,7 +994,7 @@ export default function BackDeskConsolePage() {
                       <Badge variant="secondary">{row.corrections}</Badge>
                     </div>
                   ))}
-                  {!(advancedInsights?.topCorrectionTables ?? []).length && <p className="text-sm text-muted-foreground">No recent correction activity.</p>}
+                  {!(advancedInsights?.topCorrectionTables ?? []).length && <p className="text-sm text-muted-foreground">{t("No recent correction activity.")}</p>}
                 </div>
               </div>
             </CardContent>
@@ -999,8 +1002,8 @@ export default function BackDeskConsolePage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2"><FileWarning className="h-5 w-5" /> Action queue</CardTitle>
-              <CardDescription>Prioritized issues Back Desk should verify before approving reports or settlements.</CardDescription>
+              <CardTitle className="flex items-center gap-2"><FileWarning className="h-5 w-5" /> {t("Action queue")}</CardTitle>
+              <CardDescription>{t("Prioritized issues Back Desk should verify before approving reports or settlements.")}</CardDescription>
             </CardHeader>
             <CardContent>
               <ScrollArea className="h-[360px] pr-3">
@@ -1010,11 +1013,11 @@ export default function BackDeskConsolePage() {
                       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-medium">{issue.label}</span>
-                            <Badge variant="outline">{issue.area}</Badge>
-                            <Badge variant={issue.severity === "critical" ? "destructive" : "secondary"}>{issue.severity}</Badge>
+                            <span className="font-medium">{consoleText(issue.label)}</span>
+                            <Badge variant="outline">{consoleText(issue.area)}</Badge>
+                            <Badge variant={issue.severity === "critical" ? "destructive" : "secondary"}>{consoleText(issue.severity)}</Badge>
                           </div>
-                          <p className="mt-1 text-xs text-muted-foreground">{issue.action}</p>
+                          <p className="mt-1 text-xs text-muted-foreground">{consoleText(issue.action)}</p>
                         </div>
                         <div className="text-2xl font-bold">{issue.count}</div>
                       </div>
@@ -1022,7 +1025,7 @@ export default function BackDeskConsolePage() {
                   ))}
                   {!(advancedInsights?.issues ?? []).some((issue) => issue.count > 0) && (
                     <div className="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-800 dark:border-green-900 dark:bg-green-950/30 dark:text-green-300">
-                      No major Back Desk action items detected right now.
+                      {t("No major Back Desk action items detected right now.")}
                     </div>
                   )}
                 </div>
@@ -1034,8 +1037,8 @@ export default function BackDeskConsolePage() {
         <div className="grid gap-4 xl:grid-cols-2">
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2"><WalletCards className="h-5 w-5" /> High-value unpaid sales</CardTitle>
-              <CardDescription>Largest outstanding invoices for quick debt/payment review.</CardDescription>
+              <CardTitle className="flex items-center gap-2"><WalletCards className="h-5 w-5" /> {t("High-value unpaid sales")}</CardTitle>
+              <CardDescription>{t("Largest outstanding invoices for quick debt/payment review.")}</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="space-y-2">
@@ -1043,20 +1046,20 @@ export default function BackDeskConsolePage() {
                   <div key={sale.id} className="flex items-center justify-between rounded-md border px-3 py-2 text-sm">
                     <div>
                       <div className="font-medium">{sale.invoice_number}</div>
-                      <div className="text-xs text-muted-foreground">Sale ID #{sale.id}</div>
+                      <div className="text-xs text-muted-foreground">{t("Sale ID #")}{sale.id}</div>
                     </div>
-                    <Badge variant="outline">D{Number(sale.balance || 0).toFixed(2)}</Badge>
+                    <Badge variant="outline">{formatGMD(sale.balance || 0)}</Badge>
                   </div>
                 ))}
-                {!(advancedInsights?.highValueUnpaidSales ?? []).length && <p className="text-sm text-muted-foreground">No unpaid sales found.</p>}
+                {!(advancedInsights?.highValueUnpaidSales ?? []).length && <p className="text-sm text-muted-foreground">{t("No unpaid sales found.")}</p>}
               </div>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2"><PackageSearch className="h-5 w-5" /> Stock watchlist</CardTitle>
-              <CardDescription>Low or empty products needing Back Desk/product-team attention.</CardDescription>
+              <CardTitle className="flex items-center gap-2"><PackageSearch className="h-5 w-5" /> {t("Stock watchlist")}</CardTitle>
+              <CardDescription>{t("Low or empty products needing Back Desk/product-team attention.")}</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="space-y-2">
@@ -1064,39 +1067,39 @@ export default function BackDeskConsolePage() {
                   <div key={product.id} className="flex items-center justify-between rounded-md border px-3 py-2 text-sm">
                     <div>
                       <div className="font-medium">{product.name}</div>
-                      <div className="text-xs text-muted-foreground">Threshold {product.low_stock_threshold}</div>
+                      <div className="text-xs text-muted-foreground">{t("Threshold")} {product.low_stock_threshold}</div>
                     </div>
-                    <Badge variant={Number(product.stock_quantity || 0) <= 0 ? "destructive" : "secondary"}>{product.stock_quantity}</Badge>
+                    <Badge variant={Number(product.stock_quantity || 0) <= 0 ? "destructive" : "secondary"}>{quantity(product.stock_quantity)}</Badge>
                   </div>
                 ))}
-                {!(advancedInsights?.stockWatchlist ?? []).length && <p className="text-sm text-muted-foreground">No low-stock products found.</p>}
+                {!(advancedInsights?.stockWatchlist ?? []).length && <p className="text-sm text-muted-foreground">{t("No low-stock products found.")}</p>}
               </div>
             </CardContent>
           </Card>
         </div>
         <Card className="border-amber-200 bg-amber-50/60 dark:bg-amber-950/20">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5" /> Client ownership controls</CardTitle>
+            <CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5" /> {t("Client ownership controls")}</CardTitle>
             <CardDescription>
-              Back Desk owns the SaaS/client setup. Admin will only see Shops / Branches and the top branch selector after Back Desk creates branches and enables branch mode for Admin.
+              {t("Back Desk owns the SaaS/client setup. Admin will only see Shops / Branches and the top branch selector after Back Desk creates branches and enables branch mode for Admin.")}
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4 lg:grid-cols-3">
             <div className="rounded-lg border bg-background p-4 space-y-3">
-              <div className="font-medium">Branch visibility for Admin</div>
-              <p className="text-sm text-muted-foreground">Branches created: {clientControls?.branchesCreated ?? 0}</p>
+              <div className="font-medium">{t("Branch visibility for Admin")}</div>
+              <p className="text-sm text-muted-foreground">{t("Branches created:")} {clientControls?.branchesCreated ?? 0}</p>
               <Button
                 variant={clientControls?.branchManagementEnabledForAdmin ? "destructive" : "default"}
                 onClick={() => updateClientControlsMutation.mutate({ branchManagementEnabledForAdmin: !clientControls?.branchManagementEnabledForAdmin })}
                 disabled={updateClientControlsMutation.isPending}
               >
-                {clientControls?.branchManagementEnabledForAdmin ? "Hide Branches from Admin" : "Enable Branches for Admin"}
+                {clientControls?.branchManagementEnabledForAdmin ? t("Hide Branches from Admin") : t("Enable Branches for Admin")}
               </Button>
             </div>
 
             <div className="rounded-lg border bg-background p-4 space-y-3">
-              <div className="font-medium">Admin user creation limit</div>
-              <p className="text-sm text-muted-foreground">Set how many total accounts each normal Admin can create.</p>
+              <div className="font-medium">{t("Admin user creation limit")}</div>
+              <p className="text-sm text-muted-foreground">{t("Set how many total accounts each normal Admin can create.")}</p>
               <div className="flex flex-wrap gap-2">
                 <Input type="number" min="0" value={adminUserLimitInput} onChange={(e) => setAdminUserLimitInput(e.target.value)} />
                 <Button onClick={() => updateClientControlsMutation.mutate({ adminUserCreationLimit: Number(adminUserLimitInput) })} disabled={updateClientControlsMutation.isPending}>{t("Enregistrer")}</Button>
@@ -1106,23 +1109,33 @@ export default function BackDeskConsolePage() {
             <div className="rounded-lg border bg-background p-4 space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <div className="font-medium">Can Admin create Admin?</div>
-                  <p className="text-sm text-muted-foreground">Only for trusted clients.</p>
+                  <div className="font-medium">{t("Can Admin create Admin?")}</div>
+                  <p className="text-sm text-muted-foreground">{t("Only for trusted clients.")}</p>
                 </div>
                 <Switch
+                  aria-label={t("Can Admin create Admin?")}
                   checked={Boolean(clientControls?.adminCanCreateAdmins)}
                   onCheckedChange={(checked) => updateClientControlsMutation.mutate({ adminCanCreateAdmins: checked })}
                   disabled={updateClientControlsMutation.isPending}
                 />
               </div>
               <div className="flex flex-wrap gap-2">
-                <Input type="number" min="0" value={adminAdminLimitInput} onChange={(e) => setAdminAdminLimitInput(e.target.value)} placeholder="Admin limit" />
+                <Input type="number" min="0" value={adminAdminLimitInput} onChange={(e) => setAdminAdminLimitInput(e.target.value)} placeholder={t("Admin limit")} />
                 <Button onClick={() => updateClientControlsMutation.mutate({ adminAdminCreationLimit: Number(adminAdminLimitInput) })} disabled={updateClientControlsMutation.isPending}>{t("Enregistrer")}</Button>
               </div>
             </div>
 
+            <div className="rounded-lg border bg-background p-4 space-y-3">
+              <label className="font-medium" htmlFor="device-limit">{t("Devices per account")}</label>
+              <p className="text-sm text-muted-foreground">{t("How many phones or computers can stay signed in with the same account. To set one account only, edit it in Users.")}</p>
+              <select id="device-limit" className="h-11 w-full rounded-md border border-input bg-card px-3 text-sm" value={clientControls?.devices?.all ?? 1}
+                disabled={updateClientControlsMutation.isPending} onChange={event => updateClientControlsMutation.mutate({ devices: { all: Number(event.target.value) } })}>
+                {[1, 2, 3, 4, 5].map(count => <option key={count} value={count}>{count} {count === 1 ? t("device") : t("devices")}</option>)}
+              </select>
+            </div>
+
             <div className="rounded-lg border bg-background p-4 space-y-3 lg:col-span-3">
-              <div className="font-medium">Admin usage</div>
+              <div className="font-medium">{t("Admin usage")}</div>
               <ScrollArea className="h-32 pr-2">
                 <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
                   {(clientControls?.admins ?? []).map((admin) => (
@@ -1130,12 +1143,12 @@ export default function BackDeskConsolePage() {
                       <div className="truncate font-medium">{admin.name}</div>
                       <div className="truncate text-xs text-muted-foreground">{admin.email}</div>
                       <div className="mt-2 flex flex-wrap gap-2">
-                        <Badge variant="outline">{t("Users")}{admin.createdUsers}/{clientControls?.adminUserCreationLimit ?? 0}</Badge>
-                        <Badge variant="secondary">Admins {admin.createdAdmins}/{clientControls?.adminAdminCreationLimit ?? 0}</Badge>
+                        <Badge variant="outline">{t("Users")} {admin.createdUsers}/{clientControls?.adminUserCreationLimit ?? 0}</Badge>
+                        <Badge variant="secondary">{t("Admins")} {admin.createdAdmins}/{clientControls?.adminAdminCreationLimit ?? 0}</Badge>
                       </div>
                     </div>
                   ))}
-                  {(clientControls?.admins ?? []).length === 0 && <p className="text-sm text-muted-foreground">No Admin accounts found.</p>}
+                  {(clientControls?.admins ?? []).length === 0 && <p className="text-sm text-muted-foreground">{t("No Admin accounts found.")}</p>}
                 </div>
               </ScrollArea>
             </div>
@@ -1143,8 +1156,8 @@ export default function BackDeskConsolePage() {
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5" /> Back Desk powers</CardTitle>
-            <CardDescription>Complaint-resolution areas where Back Desk can correct mistakes made by staff or admin.</CardDescription>
+            <CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5" /> {t("Back Desk powers")}</CardTitle>
+            <CardDescription>{t("Complaint-resolution areas where Back Desk can correct mistakes made by staff or admin.")}</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="grid gap-4 md:grid-cols-2">
@@ -1161,18 +1174,18 @@ export default function BackDeskConsolePage() {
                   >
                     <div className="flex items-start justify-between">
                       <div className="flex-1">
-                        <div className="font-medium text-lg">{module.label}</div>
-                        <div className="text-sm text-muted-foreground mt-1">{module.description}</div>
+                        <div className="font-medium text-lg">{consoleText(module.label)}</div>
+                        <div className="text-sm text-muted-foreground mt-1">{consoleText(module.description)}</div>
                       </div>
                       <Badge variant="secondary" className="ml-2">
-                        {actionCount} action{actionCount !== 1 ? "s" : ""}
+                        {actionCount} {t("action")}{actionCount !== 1 ? "s" : ""}
                       </Badge>
                     </div>
 
                     <div className="flex flex-wrap gap-2">
                       {module.actions.map((action) => (
                         <Badge key={action} variant="outline" className="bg-primary/5">
-                          {action}
+                          {consoleText(action)}
                         </Badge>
                       ))}
                     </div>
@@ -1181,8 +1194,8 @@ export default function BackDeskConsolePage() {
                       <div className="pt-2 border-t">
                         <div className="flex items-center gap-1 text-xs text-muted-foreground mb-2">
                           <TableProperties className="h-3 w-3" />
-                          <span>Editable tables: {totalTables}</span>
-                          <Button
+                          <span>{t("Editable tables:")} {totalTables}</span>
+                          <Button aria-label={t("Details")}
                             variant="ghost"
                             size="sm"
                             className="h-5 w-5 p-0 ml-1"
@@ -1198,7 +1211,7 @@ export default function BackDeskConsolePage() {
                           <div className="space-y-1">
                             {editableTables.filter(t => t.module === module.key).map((t) => (
                               <div key={t.tableName} className="text-xs flex justify-between items-center">
-                                <span className="font-mono">{t.label}</span>
+                                <span className="font-mono">{consoleText(t.label)}</span>
                                 <Badge variant="outline" className="text-[10px]">{t.tableName}</Badge>
                               </div>
                             ))}
@@ -1207,11 +1220,11 @@ export default function BackDeskConsolePage() {
                           <div className="flex flex-wrap gap-1">
                             {tablesForModule.map((t) => (
                               <Badge key={t.tableName} variant="secondary" className="text-[10px]">
-                                {t.label}
+                                {consoleText(t.label)}
                               </Badge>
                             ))}
                             {totalTables > 3 && (
-                              <Badge variant="outline" className="text-[10px]">+{totalTables - 3} more</Badge>
+                              <Badge variant="outline" className="text-[10px]">+{totalTables - 3} {t("more")}</Badge>
                             )}
                           </div>
                         )}
@@ -1228,7 +1241,7 @@ export default function BackDeskConsolePage() {
                         if (firstTable) setSelectedTable(firstTable);
                       }}
                     >
-                      Jump to first table →
+                      {t("Jump to first table →")}
                     </Button>
                   </div>
                 );
@@ -1239,8 +1252,8 @@ export default function BackDeskConsolePage() {
         <div className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
           <Card className="xl:col-span-2">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2"><Database className="h-5 w-5" /> Database visibility</CardTitle>
-              <CardDescription>All public tables. Editable ones are enabled below.</CardDescription>
+              <CardTitle className="flex items-center gap-2"><Database className="h-5 w-5" /> {t("Database visibility")}</CardTitle>
+              <CardDescription>{t("All public tables. Editable ones are enabled below.")}</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="mb-3 relative">
@@ -1248,7 +1261,7 @@ export default function BackDeskConsolePage() {
                 <Input
                   value={tableSearch}
                   onChange={(e) => setTableSearch(e.target.value)}
-                  placeholder="Search tables or modules"
+                  placeholder={t("Search tables or modules")}
                   className="pl-9"
                 />
               </div>
@@ -1257,13 +1270,13 @@ export default function BackDeskConsolePage() {
                   {filteredDatabaseTables.map((table) => (
                     <div key={table.tableName} className="rounded-lg border p-3 flex items-center justify-between gap-3">
                       <div>
-                        <div className="font-medium">{table.label}</div>
-                        <div className="text-xs text-muted-foreground">{table.tableName} · {table.columnCount} columns</div>
+                        <div className="font-medium">{consoleText(table.label)}</div>
+                        <div className="text-xs text-muted-foreground">{table.tableName} · {table.columnCount} {t("columns")}</div>
                       </div>
                       <div className="flex flex-wrap gap-2 justify-end">
                         {table.module && <Badge variant="outline">{table.module}</Badge>}
                         <Badge variant={table.enabledForEditing && !table.readOnly ? "default" : "secondary"}>
-                          {table.enabledForEditing ? (table.readOnly ? "Read only" : "Editable") : "Visible only"}
+                          {table.enabledForEditing ? (table.readOnly ? t("Read only") : t("Editable")) : t("Visible only")}
                         </Badge>
                       </div>
                     </div>
@@ -1278,23 +1291,23 @@ export default function BackDeskConsolePage() {
             <CardHeader>
               <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <div>
-                  <CardTitle className="flex items-center gap-2"><Wrench className="h-5 w-5" /> Record correction workspace</CardTitle>
-                  <CardDescription>Select a table, search records, then edit or delete.</CardDescription>
+                  <CardTitle className="flex items-center gap-2"><Wrench className="h-5 w-5" /> {t("Record correction workspace")}</CardTitle>
+                  <CardDescription>{t("Select a table, search records, then edit or delete.")}</CardDescription>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Select value={selectedTable} onValueChange={setSelectedTable}>
-                    <SelectTrigger className="w-full min-w-[12rem] sm:w-[240px]">
-                      <SelectValue placeholder="Choose table" />
+                    <SelectTrigger aria-label={t("Choose table")} className="w-full min-w-[12rem] sm:w-[240px]">
+                      <SelectValue placeholder={t("Choose table")} />
                     </SelectTrigger>
                     <SelectContent>
                       {editableTables.map((table) => (
                         <SelectItem key={table.tableName} value={table.tableName}>
-                          {table.label}
+                          {consoleText(table.label)}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
-                  <Button variant="outline" size="sm" onClick={handleExportRecords} disabled={!tableData?.records.length}>
+                  <Button aria-label={t("Export")} variant="outline" size="sm" onClick={handleExportRecords} disabled={!tableData?.records.length}>
                     <Download className="h-4 w-4" />
                   </Button>
                 </div>
@@ -1310,7 +1323,7 @@ export default function BackDeskConsolePage() {
                     setDeleteInspection(null);
                     setJsonError(null);
                   }}>
-                    <Plus className="mr-2 h-4 w-4" /> New record
+                    <Plus className="mr-2 h-4 w-4" /> {t("New record")}
                   </Button>
                   <Button variant="outline" onClick={() => {
                     if (templateQuery.data?.template) {
@@ -1318,17 +1331,17 @@ export default function BackDeskConsolePage() {
                       setJsonError(null);
                     }
                   }}>
-                    Load template
+                    {t("Load template")}
                   </Button>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button variant="outline">
-                        <Save className="mr-2 h-4 w-4" /> Templates
+                        <Save className="mr-2 h-4 w-4" /> {t("Templates")}
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start" className="w-48">
                       <DropdownMenuItem onClick={saveCurrentAsTemplate}>
-                        Save current as template
+                        {t("Save current as template")}
                       </DropdownMenuItem>
                       {Object.keys(savedTemplates).length > 0 && (
                         <>
@@ -1336,7 +1349,7 @@ export default function BackDeskConsolePage() {
                           {Object.keys(savedTemplates).map(name => (
                             <DropdownMenuItem key={name} className="flex justify-between">
                               <span onClick={() => loadTemplate(name)}>{name}</span>
-                              <Button
+                              <Button aria-label={t("Remove")}
                                 variant="ghost"
                                 size="sm"
                                 className="h-5 w-5 p-0"
@@ -1353,7 +1366,7 @@ export default function BackDeskConsolePage() {
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button variant="outline">
-                        <Eye className="mr-2 h-4 w-4" /> Columns
+                        <Eye className="mr-2 h-4 w-4" /> {t("Columns")}
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start" className="w-48">
@@ -1380,14 +1393,14 @@ export default function BackDeskConsolePage() {
                   <div className="relative flex-1 sm:w-64">
                     <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
-                      placeholder="Search records... (Ctrl+K)"
+                      placeholder={t("Search records... (Ctrl+K)")}
                       value={recordSearch}
                       onChange={(e) => setRecordSearch(e.target.value)}
                       className="pl-8"
                     />
                   </div>
                   <Select value={String(pageSize)} onValueChange={(v) => { setPageSize(Number(v)); setCurrentPage(1); }}>
-                    <SelectTrigger className="w-[110px]">
+                    <SelectTrigger aria-label={t("Rows per page")} className="w-[110px]">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -1400,7 +1413,7 @@ export default function BackDeskConsolePage() {
                 </div>
               </div>
 
-              {tableData?.readOnly && <Badge variant="secondary">This table is read only</Badge>}
+              {tableData?.readOnly && <Badge variant="secondary">{t("This table is read only")}</Badge>}
 
               <div ref={resultStart} className="responsive-table rounded-lg border">
                 <Table>
@@ -1408,6 +1421,7 @@ export default function BackDeskConsolePage() {
                     <TableRow>
                       <TableHead className="w-10">
                         <Checkbox
+                          aria-label={t("Select all")}
                           checked={selectedRecordIds.size === paginatedRecords.length && paginatedRecords.length > 0}
                           onCheckedChange={(checked) => {
                             if (checked) {
@@ -1442,6 +1456,7 @@ export default function BackDeskConsolePage() {
                           <TableRow key={recordId}>
                             <TableCell>
                               <Checkbox
+                                aria-label={`${t("Select")} ${recordId}`}
                                 checked={selectedRecordIds.has(recordId)}
                                 onCheckedChange={(checked) => {
                                   const newSet = new Set(selectedRecordIds);
@@ -1460,13 +1475,13 @@ export default function BackDeskConsolePage() {
                               <div className="flex flex-wrap gap-2">
                                 <Tooltip>
                                   <TooltipTrigger asChild>
-                                    <Button size="sm" variant="outline" onClick={() => setViewingRecord(record)}>
+                                    <Button aria-label={t("View")} size="sm" variant="outline" onClick={() => setViewingRecord(record)}>
                                       <Eye className="h-4 w-4" />
                                     </Button>
                                   </TooltipTrigger>
-                                  <TooltipContent>View full record</TooltipContent>
+                                  <TooltipContent>{t("View full record")}</TooltipContent>
                                 </Tooltip>
-                                <Button size="sm" variant="outline" onClick={() => {
+                                <Button aria-label={t("Edit")} size="sm" variant="outline" onClick={() => {
                                   setEditingId(recordId);
                                   setComplaint("");
                                   setEditorText(JSON.stringify(record, null, 2));
@@ -1475,13 +1490,13 @@ export default function BackDeskConsolePage() {
                                   <Pencil className="h-4 w-4" />
                                 </Button>
                                 {!tableData?.readOnly && (
-                                  <Button size="sm" variant="destructive" onClick={() => handleDeleteClick(selectedTable, recordId)}>
+                                  <Button aria-label={t("Delete")} size="sm" variant="destructive" onClick={() => handleDeleteClick(selectedTable, recordId)}>
                                     <Trash2 className="h-4 w-4" />
                                   </Button>
                                 )}
                                 <Tooltip>
                                   <TooltipTrigger asChild>
-                                    <Button size="sm" variant="ghost" onClick={() => {
+                                    <Button aria-label={t("Copy")} size="sm" variant="ghost" onClick={() => {
                                       setEditingId(null);
                                       setEditorText(JSON.stringify(record, null, 2));
                                       setComplaint("Copy for correction");
@@ -1489,7 +1504,7 @@ export default function BackDeskConsolePage() {
                                       <Copy className="h-4 w-4" />
                                     </Button>
                                   </TooltipTrigger>
-                                  <TooltipContent>Copy as template</TooltipContent>
+                                  <TooltipContent>{t("Copy as template")}</TooltipContent>
                                 </Tooltip>
                               </div>
                             </TableCell>
@@ -1499,7 +1514,7 @@ export default function BackDeskConsolePage() {
                     ) : (
                       <TableRow>
                         <TableCell colSpan={visibleColumns.length + 2} className="text-center py-8 text-muted-foreground">
-                          No records found. {recordSearch && "Try a different search."}
+                          {t("No records found.")} {recordSearch && "Try a different search."}
                         </TableCell>
                       </TableRow>
                     )}
@@ -1512,11 +1527,11 @@ export default function BackDeskConsolePage() {
                   <div className="text-sm text-muted-foreground">{t("Showing")}{((currentPage-1)*pageSize)+1} to {Math.min(currentPage*pageSize, filteredRecords.length)} of {filteredRecords.length}
                   </div>
                   <div className="flex gap-1">
-                    <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.max(1, p-1))} disabled={currentPage === 1}>
+                    <Button aria-label={t("Previous")} variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.max(1, p-1))} disabled={currentPage === 1}>
                       <ChevronLeft className="h-4 w-4" />
                     </Button>
-                    <span className="px-2 py-1 text-sm">Page {currentPage} of {totalPages}</span>
-                    <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.min(totalPages, p+1))} disabled={currentPage === totalPages}>
+                    <span className="px-2 py-1 text-sm">{t("Page")} {currentPage} of {totalPages}</span>
+                    <Button aria-label={t("Next")} variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.min(totalPages, p+1))} disabled={currentPage === totalPages}>
                       <ChevronRight className="h-4 w-4" />
                     </Button>
                   </div>
@@ -1528,50 +1543,50 @@ export default function BackDeskConsolePage() {
           {selectedTableStats && (
             <Card>
               <CardHeader className="pb-3">
-                <CardTitle className="flex items-center gap-2 text-base"><ClipboardList className="h-4 w-4" /> Selected table intelligence</CardTitle>
-                <CardDescription>Fast context for the active correction table.</CardDescription>
+                <CardTitle className="flex items-center gap-2 text-base"><ClipboardList className="h-4 w-4" /> {t("Selected table intelligence")}</CardTitle>
+                <CardDescription>{t("Fast context for the active correction table.")}</CardDescription>
               </CardHeader>
               <CardContent className="grid gap-2 sm:grid-cols-3">
                 <div className="rounded-md border p-3">
-                  <div className="text-xs text-muted-foreground">Table</div>
-                  <div className="truncate font-medium">{selectedTableStats.label}</div>
+                  <div className="text-xs text-muted-foreground">{t("Table")}</div>
+                  <div className="truncate font-medium">{consoleText(selectedTableStats.label)}</div>
                 </div>
                 <div className="rounded-md border p-3">
-                  <div className="text-xs text-muted-foreground">Rows</div>
+                  <div className="text-xs text-muted-foreground">{t("Rows")}</div>
                   <div className="font-medium">{selectedTableStats.rows}</div>
                 </div>
                 <div className="rounded-md border p-3">
-                  <div className="text-xs text-muted-foreground">Mode</div>
-                  <div className="font-medium">{selectedTableStats.readOnly ? "Read only" : "Editable"}</div>
+                  <div className="text-xs text-muted-foreground">{t("Mode")}</div>
+                  <div className="font-medium">{selectedTableStats.readOnly ? t("Read only") : t("Editable")}</div>
                 </div>
               </CardContent>
             </Card>
           )}
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2"><AlertTriangle className="h-5 w-5" /> Fix editor</CardTitle>
-              <CardDescription>Edit JSON for the record. Add a complaint reason. (Ctrl+S to save)</CardDescription>
+              <CardTitle className="flex items-center gap-2"><AlertTriangle className="h-5 w-5" /> {t("Fix editor")}</CardTitle>
+              <CardDescription>{t("Edit JSON for the record. Add a complaint reason. (Ctrl+S to save)")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="rounded-lg bg-muted/50 p-3 text-sm">
-                <div><span className="font-medium">Mode:</span> {editingId === null ? "Create new record" : `Update record #${editingId}`}</div>
-                <div><span className="font-medium">Table:</span> {selectedTable || "No table selected"}</div>
+                <div><span className="font-medium">{t("Mode:")}</span> {editingId === null ? t("Create new record") : `Update record #${editingId}`}</div>
+                <div><span className="font-medium">{t("Table:")}</span> {selectedTable || t("No table selected")}</div>
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-medium">Complaint / reason *</label>
+                <label className="text-sm font-medium">{t("Complaint / reason *")}</label>
                 <Input
                   value={complaint}
                   onChange={(e) => setComplaint(e.target.value)}
-                  placeholder="Example: Staff entered wrong amount and customer complained"
+                  placeholder={t("Example: Staff entered wrong amount and customer complained")}
                   required
                 />
               </div>
 
               <div className="space-y-2">
                 <div className="flex justify-between items-center">
-                  <label className="text-sm font-medium">JSON data</label>
-                  <Button variant="ghost" size="sm" onClick={formatJSON}>Format JSON (Ctrl+Shift+F)</Button>
+                  <label className="text-sm font-medium">{t("JSON data")}</label>
+                  <Button variant="ghost" size="sm" onClick={formatJSON}>{t("Format JSON (Ctrl+Shift+F)")}</Button>
                 </div>
                 <Textarea
                   value={editorText}
@@ -1588,12 +1603,12 @@ export default function BackDeskConsolePage() {
                 />
                 {jsonError && (
                   <p className="text-xs text-destructive">
-                    JSON Error: {jsonError.message} {jsonError.line && `at line ${jsonError.line}, column ${jsonError.column}`}
+                    {t("JSON Error:")} {jsonError.message} {jsonError.line && `at line ${jsonError.line}, column ${jsonError.column}`}
                   </p>
                 )}
                 <div className="text-xs text-muted-foreground flex justify-between">
-                  <span>Lines: {editorText.split('\n').length}</span>
-                  <span>Chars: {editorText.length}</span>
+                  <span>{t("Lines:")} {editorText.split('\n').length}</span>
+                  <span>{t("Chars:")} {editorText.length}</span>
                 </div>
               </div>
 
@@ -1603,7 +1618,7 @@ export default function BackDeskConsolePage() {
                 onClick={() => saveMutation.mutate()}
               >
                 {saveMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {editingId === null ? "Create record" : "Save correction"} (Ctrl+S)
+                {editingId === null ? t("Create record") : t("Save correction")} {t("(Ctrl+S)")}
               </Button>
             </CardContent>
           </Card>
@@ -1612,8 +1627,8 @@ export default function BackDeskConsolePage() {
           <CardHeader>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <CardTitle>Recent Back Desk corrections</CardTitle>
-                <CardDescription>Complaint-based actions from the Back Desk console.</CardDescription>
+                <CardTitle>{t("Recent Back Desk corrections")}</CardTitle>
+                <CardDescription>{t("Complaint-based actions from the Back Desk console.")}</CardDescription>
               </div>
               <div className="flex gap-2 items-center">
                 <Popover>
@@ -1650,13 +1665,13 @@ export default function BackDeskConsolePage() {
                 <div className="relative w-64">
                   <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
-                    placeholder="Search..."
+                    placeholder={t("Search...")}
                     value={correctionSearch}
                     onChange={(e) => setCorrectionSearch(e.target.value)}
                     className="pl-8"
                   />
                 </div>
-                <Button variant="outline" size="sm" onClick={handleExportCorrections}>
+                <Button aria-label={t("Export")} variant="outline" size="sm" onClick={handleExportCorrections}>
                   <Download className="h-4 w-4" />
                 </Button>
               </div>
@@ -1689,7 +1704,7 @@ export default function BackDeskConsolePage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Module</TableHead>
+                    <TableHead>{t("Module")}</TableHead>
                     <TableHead
                       className="cursor-pointer select-none"
                       onClick={() => {
@@ -1701,7 +1716,7 @@ export default function BackDeskConsolePage() {
                         }
                       }}
                     >
-                      Table {correctionSortBy === "table" && (correctionSortOrder === "asc" ? "↑" : "↓")}
+                      {t("Table")} {correctionSortBy === "table" && (correctionSortOrder === "asc" ? "↑" : "↓")}
                     </TableHead>
                     <TableHead>{t("Record")}</TableHead>
                     <TableHead
@@ -1716,7 +1731,7 @@ export default function BackDeskConsolePage() {
                       }}
                     >{t("Action")}{correctionSortBy === "action" && (correctionSortOrder === "asc" ? "↑" : "↓")}
                     </TableHead>
-                    <TableHead>Complaint</TableHead>
+                    <TableHead>{t("Complaint")}</TableHead>
                     <TableHead
                       className="cursor-pointer select-none w-[180px]"
                       onClick={() => {
@@ -1728,7 +1743,7 @@ export default function BackDeskConsolePage() {
                         }
                       }}
                     >
-                      Timestamp {correctionSortBy === "timestamp" && (correctionSortOrder === "asc" ? "↑" : "↓")}
+                      {t("Timestamp")} {correctionSortBy === "timestamp" && (correctionSortOrder === "asc" ? "↑" : "↓")}
                     </TableHead>
                   </TableRow>
                 </TableHeader>
@@ -1769,7 +1784,7 @@ export default function BackDeskConsolePage() {
                                     setExpandedComplaintId(isExpanded ? null : entry.id)
                                   }
                                 >
-                                  {isExpanded ? "Show less" : "Show more"}
+                                  {isExpanded ? t("Show less") : t("Show more")}
                                 </Button>
                               )}
                             </div>
@@ -1782,7 +1797,7 @@ export default function BackDeskConsolePage() {
                                 </span>
                               </TooltipTrigger>
                               <TooltipContent>
-                                {new Date(entry.created_at).toLocaleString()}
+                                {new Date(entry.created_at).toLocaleString(language === "fr" ? "fr-SN" : "en-GB")}
                               </TooltipContent>
                             </Tooltip>
                           </TableCell>
@@ -1792,7 +1807,7 @@ export default function BackDeskConsolePage() {
                   ) : (
                     <TableRow>
                       <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                        {correctionSearch || correctionDateFrom || correctionDateTo ? "No matching corrections found." : "No Back Desk corrections logged yet."}
+                        {correctionSearch || correctionDateFrom || correctionDateTo ? t("No matching corrections found.") : t("No Back Desk corrections logged yet.")}
                       </TableCell>
                     </TableRow>
                   )}
@@ -1802,10 +1817,10 @@ export default function BackDeskConsolePage() {
 
             {totalCorrectionPages > 1 && (
               <div className="mt-4 flex items-center justify-between gap-2">
-                <div className="text-sm text-muted-foreground">{t("Showing")}{paginatedCorrections.length} of {filteredCorrections.length} entries
+                <div className="text-sm text-muted-foreground">{t("Showing")}{paginatedCorrections.length} of {filteredCorrections.length} {t("entries")}
                 </div>
                 <div className="flex gap-1">
-                  <Button
+                  <Button aria-label={t("Previous")}
                     variant="outline"
                     size="sm"
                     onClick={() => setCorrectionPage((p) => Math.max(1, p - 1))}
@@ -1814,9 +1829,9 @@ export default function BackDeskConsolePage() {
                     <ChevronLeft className="h-4 w-4" />
                   </Button>
                   <span className="px-2 py-1 text-sm">
-                    Page {correctionPage} of {totalCorrectionPages}
+                    {t("Page")} {correctionPage} of {totalCorrectionPages}
                   </span>
-                  <Button
+                  <Button aria-label={t("Next")}
                     variant="outline"
                     size="sm"
                     onClick={() => setCorrectionPage((p) => Math.min(totalCorrectionPages, p + 1))}
@@ -1832,7 +1847,7 @@ export default function BackDeskConsolePage() {
                     setCorrectionPage(1);
                   }}
                 >
-                  <SelectTrigger className="w-[110px]">
+                  <SelectTrigger aria-label={t("Rows per page")} className="w-[110px]">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -1865,8 +1880,8 @@ export default function BackDeskConsolePage() {
         <Dialog open={!!viewingRecord} onOpenChange={() => setViewingRecord(null)}>
           <DialogContent className="max-h-[88dvh] max-w-2xl overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>Full Record</DialogTitle>
-              <DialogDescription>Complete data from {selectedTable}</DialogDescription>
+              <DialogTitle>{t("Full Record")}</DialogTitle>
+              <DialogDescription>{t("Complete data from")} {selectedTable}</DialogDescription>
             </DialogHeader>
             <pre className="rounded-lg bg-muted p-4 text-xs overflow-x-auto">
               {JSON.stringify(viewingRecord, null, 2)}

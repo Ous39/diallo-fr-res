@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useSidebar } from "@/components/ui/sidebar";
 import { t, language } from "@/lib/language";
 import { Link, useLocation } from "wouter";
-import jallowsLogo from "@/assets/diallo-logo.png";
+import { BrandLogo } from "@/components/brand-logo";
 import {
   LayoutDashboard,
   Package,
@@ -53,6 +53,7 @@ import {
 } from "@/components/ui/sidebar";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useQuery } from "@tanstack/react-query";
+import { InstallApp } from "@/components/install-app";
 import { useActionAccess } from "@/lib/action-permissions";
 import { useAuth } from "@/lib/auth-context";
 import { canAccessPageByPermissions, useCurrentUserPagePermissions } from "@/lib/page-permissions";
@@ -107,9 +108,10 @@ export function useNavigation() {
   const { data: permissions = [] } = useCurrentUserPagePermissions();
 
   const canCreate=useActionAccess("sales.create").canAccess;
+  const canReport=useActionAccess("reports.finance").canAccess;
   const visible = (item: {url:string}) => isAdmin
     ? item.url !== "/branches" || isBackDesk || !!branchControl?.enabledForAdmin
-    : canAccessPageByPermissions(item.url, permissions);
+    : canAccessPageByPermissions(item.url, permissions) && (item.url !== "/reports" || canReport);
   const canOrder=useActionAccess("orders.create").canAccess && visible({url:"/orders"});
   const sections=groups.map(group=>({...group,items:group.items.filter(visible)}));
   return {sections,canOrder,canCreate:canCreate&&visible({url:"/sales"}),user,uiConfig,isAdmin,isDeveloper,isBackDesk,location,handleLogout:logout};
@@ -138,7 +140,7 @@ export function PageFinder(){
       {url:"/profile",title:fr?"Mon profil":"My profile",icon:User},
       {url:"/help",title:fr?"Aide":"Help",icon:HelpCircle},
     ]},
-    ...(isAdmin?[{title:"Administration",items:adminItems}]:[])
+    ...(isAdmin?[{title:t("Administration"),items:adminItems}]:[])
   ];
   return <>
     <button className="page-finder" aria-label={title} aria-haspopup="dialog" onClick={()=>setOpen(true)}>
@@ -185,11 +187,7 @@ export function AppSidebar() {
     <Sidebar>
       <SidebarHeader className="border-b border-sidebar-border">
         <div className="flex items-center gap-3 px-2 py-3">
-          <img 
-            src={jallowsLogo} 
-            alt="Diallo & Frères" 
-            className="h-10 w-10 rounded-lg object-cover"
-          />
+          <BrandLogo className="h-10 w-10 rounded-lg" />
           <div className="flex flex-col group-data-[collapsible=icon]:hidden">
             <span className="font-semibold text-base">{uiConfig?.sidebarTitle || "Diallo & Frères"}</span>
             <span className="text-xs text-muted-foreground">{t(uiConfig?.sidebarSubtitle || "Quincaillerie générale")}</span>
@@ -206,18 +204,19 @@ export function AppSidebar() {
         </SidebarGroup>)}
         {isAdmin && <SidebarGroup>
           <details open={adminItems.some(item=>item.url===location)||undefined}>
-            <summary className="cursor-pointer px-2 py-2 text-sm">Administration</summary>
+            <summary className="cursor-pointer px-2 py-2 text-sm">{t("Administration")}</summary>
             {links(adminItems)}
           </details>
         </SidebarGroup>}
         <SidebarGroup>{links([{url:"/help",title:fr?"Aide":"Help",icon:HelpCircle}])}</SidebarGroup>
+        <div className="px-4 pb-4"><InstallApp className="w-full border-sidebar-border bg-transparent" /></div>
       </SidebarContent>
 
       <SidebarFooter className="border-t border-sidebar-border">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild className="w-full justify-start gap-3 h-auto py-3">
-              <Link href="/profile" onClick={close} data-testid="nav-profile">
+              <Link href="/profile" aria-label={t("Profile")} onClick={close} data-testid="nav-profile">
                 <Avatar className="h-8 w-8">
                   <AvatarFallback className="bg-primary/10 text-primary text-sm font-medium">
                     {user?.firstName?.[0]}{user?.lastName?.[0]}

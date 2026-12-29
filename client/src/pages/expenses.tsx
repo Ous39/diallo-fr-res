@@ -1,3 +1,4 @@
+import { useActionAccess } from "@/lib/action-permissions";
 import { RecordsPager } from "@/components/records-pager";
 import { useResultsStart } from "@/hooks/use-results-start";
 import { t } from "@/lib/language";
@@ -73,23 +74,23 @@ import { useAuth } from "@/lib/auth-context";
 import type { Expense } from "@shared/schema";
 
 const expenseCategories = [
-  { value: "transport", label: "Transport" },
-  { value: "fuel", label: "Fuel" },
-  { value: "maintenance", label: "Maintenance" },
-  { value: "supplies", label: "Supplies" },
-  { value: "utilities", label: "Utilities" },
-  { value: "salary", label: "Salary" },
-  { value: "food", label: "Food" },
-  { value: "communication", label: "Communication" },
+  { value: "transport", label: t("Transport") },
+  { value: "fuel", label: t("Fuel") },
+  { value: "maintenance", label: t("Maintenance") },
+  { value: "supplies", label: t("Supplies") },
+  { value: "utilities", label: t("Utilities") },
+  { value: "salary", label: t("Salary") },
+  { value: "food", label: t("Food") },
+  { value: "communication", label: t("Communication") },
   { value: "other", label: t("Autre") },
 ];
 
 const expenseSchema = z.object({
   category: z.enum(["transport", "fuel", "maintenance", "supplies", "utilities", "salary", "food", "communication", "other"]),
-  amount: z.string().min(1, "Amount is required"),
-  description: z.string().min(1, "Description is required"),
+  amount: z.string().min(1, t("Amount is required")),
+  description: z.string().min(1, t("Description is required")),
   vendor: z.string().optional(),
-  expenseDate: z.string().min(1, "Date is required"),
+  expenseDate: z.string().min(1, t("Date is required")),
   notes: z.string().optional(),
 });
 
@@ -97,6 +98,10 @@ type ExpenseForm = z.infer<typeof expenseSchema>;
 
 export default function ExpensesPage() {
   const { user, isAdmin } = useAuth();
+  const canCreate = useActionAccess("expenses.create").canAccess;
+  const canEdit = useActionAccess("expenses.edit").canAccess;
+  const canDelete = useActionAccess("expenses.delete").canAccess;
+  const canApprove = useActionAccess("expenses.approve").canAccess;
   const { toast } = useToast();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
@@ -281,13 +286,13 @@ export default function ExpensesPage() {
       <PageHeader
         title={t("Dépenses")}
         description={t("Enregistrez et suivez les dépenses du commerce.")}
-        action={{
+        action={canCreate && {
           label: t("Ajouter une dépense"),
           onClick: handleOpenCreate,
           icon: Plus,
         }}
       />
-      <BackDeskModuleTools moduleKey="expenses" moduleLabel="Expenses" tables={['expenses']} />
+      <BackDeskModuleTools moduleKey="expenses" moduleLabel={t("Expenses")} tables={['expenses']} />
 
       <div className="module-summary grid gap-4 grid-cols-2 lg:grid-cols-3">
         <Card>
@@ -380,7 +385,7 @@ export default function ExpensesPage() {
                     {paginatedExpenses.map((expense) => (
                       <TableRow key={expense.id} data-testid={`row-expense-${expense.id}`}>
                         <TableCell data-heading={t("Date")}>
-                          {format(new Date(expense.expenseDate), "MMM d, yyyy")}
+                          {format(new Date(expense.expenseDate), "PP")}
                         </TableCell>
                         <TableCell data-heading={t("Catégorie")}>
                           <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${getCategoryColor(expense.category)}`}>
@@ -403,12 +408,12 @@ export default function ExpensesPage() {
                         </TableCell>
                         {isAdmin && (
                           <TableCell data-heading={t("Recorded By")}>
-                            {(expense as any).createdByName || "Unknown"}
+                            {(expense as any).createdByName || t("Unknown")}
                           </TableCell>
                         )}
                         <TableCell data-heading="" className="text-right">
                           <div className="flex justify-end gap-2">
-                            {isAdmin && !expense.isApproved && (
+                            {canApprove && !expense.isApproved && (isAdmin || expense.createdBy !== user?.id) && (
                               <Button
                                 size="icon"
                                 variant="ghost"
@@ -422,7 +427,7 @@ export default function ExpensesPage() {
                             )}
                             {(!expense.isApproved || isAdmin) && (
                               <>
-                                <Button
+                                {canEdit && <Button
                                   size="icon"
                                   variant="ghost"
                                   onClick={() => handleOpenEdit(expense)}
@@ -430,8 +435,8 @@ export default function ExpensesPage() {
                                   data-testid={`button-edit-${expense.id}`}
                                 >
                                   <Pencil className="h-4 w-4" />
-                                </Button>
-                                <Button
+                                </Button>}
+                                {canDelete && <Button
                                   size="icon"
                                   variant="ghost"
                                   onClick={() => setDeleteId(expense.id)}
@@ -439,7 +444,7 @@ export default function ExpensesPage() {
                                   data-testid={`button-delete-${expense.id}`}
                                 >
                                   <Trash2 className="h-4 w-4 text-destructive" />
-                                </Button>
+                                </Button>}
                               </>
                             )}
                           </div>

@@ -55,9 +55,9 @@ import { useActionAccess } from "@/lib/action-permissions";
 import type { Supplier, Product, SupplierProduct } from "@shared/schema";
 
 const supplierFormSchema = z.object({
-  name: z.string().min(1, "Supplier name is required"),
+  name: z.string().min(1, t("Supplier name is required")),
   contactPerson: z.string().optional(),
-  email: z.string().email("Invalid email").optional().or(z.literal("")),
+  email: z.string().email(t("Invalid email")).optional().or(z.literal("")),
   phone: z.string().optional(),
   address: z.string().optional(),
   country: z.string().optional(),
@@ -155,7 +155,7 @@ export default function SuppliersPage() {
 
   const createMutation = useMutation({
     mutationFn: async (data: SupplierFormData) => {
-      if (!canManageSuppliers) throw new Error("You do not have permission to manage suppliers.");
+      if (!canManageSuppliers) throw new Error(t("You do not have permission to manage suppliers."));
       const res = await apiRequest("POST", "/api/suppliers", data);
       const supplier = await res.json();
       if (selectedProducts.length > 0) {
@@ -166,7 +166,7 @@ export default function SuppliersPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/suppliers"] });
       queryClient.invalidateQueries({ queryKey: ["/api/suppliers/products-map"] });
-      toast({ title: "Supplier created successfully" });
+      toast({ title: t("Supplier created successfully") });
       setIsDialogOpen(false);
       form.reset();
       setSelectedProducts([]);
@@ -174,15 +174,15 @@ export default function SuppliersPage() {
     onError: (error: Error) => {
       toast({
         variant: "destructive",
-        title: "Failed to create supplier",
-        description: error.message || "An error occurred",
+        title: t("Failed to create supplier"),
+        description: error.message || t("An error occurred"),
       });
     },
   });
 
   const updateMutation = useMutation({
     mutationFn: async (data: SupplierFormData) => {
-      if (!canManageSuppliers) throw new Error("You do not have permission to manage suppliers.");
+      if (!canManageSuppliers) throw new Error(t("You do not have permission to manage suppliers."));
       const res = await apiRequest("PATCH", `/api/suppliers/${editingSupplier?.id}`, data);
       await apiRequest("PUT", `/api/suppliers/${editingSupplier?.id}/products`, { productIds: selectedProducts });
       return res.json();
@@ -190,7 +190,7 @@ export default function SuppliersPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/suppliers"] });
       queryClient.invalidateQueries({ queryKey: ["/api/suppliers/products-map"] });
-      toast({ title: "Supplier updated successfully" });
+      toast({ title: t("Supplier updated successfully") });
       setIsDialogOpen(false);
       setEditingSupplier(null);
       form.reset();
@@ -199,28 +199,28 @@ export default function SuppliersPage() {
     onError: (error: Error) => {
       toast({
         variant: "destructive",
-        title: "Failed to update supplier",
-        description: error.message || "An error occurred",
+        title: t("Failed to update supplier"),
+        description: error.message || t("An error occurred"),
       });
     },
   });
 
   const deleteMutation = useMutation({
     mutationFn: async (id: number) => {
-      if (!canManageSuppliers) throw new Error("You do not have permission to manage suppliers.");
+      if (!canManageSuppliers) throw new Error(t("You do not have permission to manage suppliers."));
       await apiRequest("DELETE", `/api/suppliers/${id}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/suppliers"] });
       queryClient.invalidateQueries({ queryKey: ["/api/suppliers/products-map"] });
-      toast({ title: "Supplier deleted successfully" });
+      toast({ title: t("Supplier deleted successfully") });
       setDeleteId(null);
     },
     onError: (error: Error) => {
       toast({ 
         variant: "destructive", 
-        title: "Failed to delete supplier",
-        description: error.message || "An error occurred"
+        title: t("Failed to delete supplier"),
+        description: error.message || t("An error occurred")
       });
     },
   });
@@ -280,7 +280,7 @@ export default function SuppliersPage() {
           icon: Plus,
         } : undefined}
       />
-      <BackDeskModuleTools moduleKey="suppliers" moduleLabel="Suppliers" tables={['suppliers', 'supplier_products', 'shipments']} />
+      <BackDeskModuleTools moduleKey="suppliers" moduleLabel={t("Suppliers")} tables={['suppliers', 'supplier_products', 'shipments']} />
 
       <div className="module-tools relative w-full max-w-md">
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -311,7 +311,7 @@ export default function SuppliersPage() {
             <Building2 className="h-16 w-16 text-muted-foreground/50 mb-4" />
             <h3 className="text-lg font-medium mb-2">{t("Aucun fournisseur trouvé")}</h3>
             <p className="text-sm text-muted-foreground mb-4">
-              {search ? "Try a different search term" : t("Add your first supplier")}
+              {search ? t("Try a different search term") : t("Add your first supplier")}
             </p>
             {!search && canManageSuppliers && (
               <Button onClick={() => openDialog()} data-testid="button-add-first-supplier">
@@ -370,7 +370,7 @@ export default function SuppliersPage() {
                       <div className="mt-4 pt-3 border-t">
                         <div className="flex items-center gap-1 mb-2 text-sm font-medium">
                           <Package className="h-4 w-4" />
-                          Products Supplied ({supplierProds.length})
+                          {t("Products Supplied (")}{supplierProds.length})
                         </div>
                         <div className="flex flex-wrap gap-1">
                           {supplierProds.slice(0, 4).map((sp) => (
@@ -380,7 +380,7 @@ export default function SuppliersPage() {
                           ))}
                           {supplierProds.length > 4 && (
                             <Badge variant="outline" className="text-xs">
-                              +{supplierProds.length - 4} more
+                              +{supplierProds.length - 4} {t("more")}
                             </Badge>
                           )}
                         </div>
@@ -389,7 +389,7 @@ export default function SuppliersPage() {
 
                     {canManageSuppliers && (
                       <div className="mt-4 pt-4 border-t flex justify-end gap-1">
-                        <Button
+                        <Button aria-label={t("Edit")}
                           variant="ghost"
                           size="icon"
                           onClick={() => openDialog(supplier)}
@@ -397,7 +397,7 @@ export default function SuppliersPage() {
                         >
                           <Edit className="h-4 w-4" />
                         </Button>
-                        <Button
+                        <Button aria-label={t("Delete")}
                           variant="ghost"
                           size="icon"
                           className="text-destructive hover:text-destructive"
@@ -423,10 +423,10 @@ export default function SuppliersPage() {
         <DialogContent className="w-[min(96vw,860px)] overflow-y-auto p-0 sm:max-w-none">
           <DialogHeader className="border-b bg-muted/30 px-4 py-3 sm:px-5">
             <DialogTitle>
-              {editingSupplier ? "Edit Supplier" : t("Add Supplier")}
+              {editingSupplier ? t("Edit Supplier") : t("Add Supplier")}
             </DialogTitle>
             <DialogDescription>
-              {editingSupplier ? "Update supplier information and products" : "Add a new supplier to your network"}
+              {editingSupplier ? t("Update supplier information and products") : t("Add a new supplier to your network")}
             </DialogDescription>
           </DialogHeader>
 
@@ -495,9 +495,9 @@ export default function SuppliersPage() {
                     name="email"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>E-mail</FormLabel>
+                        <FormLabel>{t("E-mail")}</FormLabel>
                         <FormControl>
-                          <Input type="email" placeholder="E-mail" data-testid="input-email" {...field} />
+                          <Input type="email" placeholder={t("E-mail")} data-testid="input-email" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -548,7 +548,7 @@ export default function SuppliersPage() {
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
-                      placeholder="Rechercher des produits…"
+                      placeholder={t("Rechercher des produits…")}
                       value={productSearch}
                       onChange={(e) => setProductSearch(e.target.value)}
                       className="pl-9"
@@ -563,7 +563,7 @@ export default function SuppliersPage() {
                         return product ? (
                           <Badge key={productId} variant="secondary" className="gap-1">
                             {product.name}
-                            <button
+                            <button aria-label={t("Remove")}
                               type="button"
                               onClick={() => toggleProduct(productId)}
                               className="ml-1 hover:text-destructive"
@@ -587,6 +587,7 @@ export default function SuppliersPage() {
                             className="flex items-center gap-3 p-3 hover:bg-muted/50 cursor-pointer"
                           >
                             <Checkbox
+                              aria-label={product.name}
                               checked={selectedProducts.includes(product.id)}
                               onCheckedChange={() => toggleProduct(product.id)}
                               data-testid={`checkbox-product-${product.id}`}
@@ -629,7 +630,7 @@ export default function SuppliersPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>{t("Supprimer le fournisseur")}</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete this supplier? This action cannot be undone.
+              {t("Are you sure you want to delete this supplier? This action cannot be undone.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

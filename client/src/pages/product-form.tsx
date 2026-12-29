@@ -1,3 +1,4 @@
+import { confirmAction } from "@/lib/confirm-action";
 import { t, enumLabel } from "@/lib/language";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -60,7 +61,7 @@ const positiveQuantityString = (label: string, allowEmpty = true) =>
   }, `${label} must be greater than 0 with up to 8 digits and 2 decimal places`);
 
 const pricingMethodSchema = z.object({
-  methodName: z.string().min(1, "Method name is required"),
+  methodName: z.string().min(1, t("Method name is required")),
   factor: z.string().optional().default("1"),
   retailPrice: positiveMoneyString("Retail price"),
   wholesalePrice: positiveMoneyString("Wholesale price"),
@@ -68,8 +69,9 @@ const pricingMethodSchema = z.object({
 });
 
 const productFormSchema = z.object({
-  name: z.string().trim().min(1, "Product name is required").max(250),
+  name: z.string().trim().min(1, t("Product name is required")).max(250),
   sku: z.string().trim().min(1, "SKU is required").max(100),
+  barcode: z.string().trim().max(64).optional(),
   category: z.enum(["electrical", "cables", "lighting", "plumbing", "sanitary", "tools", "cement", "steel", "construction", "paint", "adhesives", "other"]),
   variety: z.string().optional(),
   description: z.string().optional(),
@@ -77,16 +79,16 @@ const productFormSchema = z.object({
   retailPrice: positiveMoneyString("Retail price"),
   wholesalePrice: positiveMoneyString("Wholesale price"),
   costPrice: positiveMoneyString("Cost price"),
-  unit: z.string().min(1, "Base stock unit is required"),
+  unit: z.string().min(1, t("Base stock unit is required")),
   subUnitName: z.string().optional(),
   subUnitsPerUnit: positiveQuantityString("Sub units per base unit"),
   weightUnit: z.string().optional(),
   weightPerUnit: positiveQuantityString("Weight per base unit"),
   weightPerSubUnit: positiveQuantityString("Weight per sub unit"),
-  lowStockThreshold: z.string().min(1, "Low stock threshold is required").refine((value) => Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= 2147483647, "Low stock threshold must be 0 or higher"),
+  lowStockThreshold: z.string().min(1, t("Low stock threshold is required")).refine((value) => Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= 2147483647, t("Low stock threshold must be 0 or higher")),
   imageUrl: z.string().optional(),
   publicVisible:z.boolean().default(true),
-  pricingMethods: z.array(pricingMethodSchema).min(1, "At least one pricing method is required"),
+  pricingMethods: z.array(pricingMethodSchema).min(1, t("At least one pricing method is required")),
 }).superRefine((data, ctx) => {
   const hasSubUnitName = !!data.subUnitName?.trim();
   const hasSubUnitsPerUnit = !!data.subUnitsPerUnit?.trim();
@@ -193,16 +195,17 @@ export default function ProductFormPage() {
       const res = await fetch(`/api/products/${params.id}/sales-methods`, {
         credentials: "include",
       });
-      if (!res.ok) throw new Error("Failed to fetch pricing methods");
+      if (!res.ok) throw new Error(t("Failed to fetch pricing methods"));
       return res.json();
     },
   });
 
-  const form = useForm<ProductFormData>({
+  const form = useForm<z.input<typeof productFormSchema>, unknown, ProductFormData>({
     resolver: zodResolver(productFormSchema),
     defaultValues: {
       name: "",
       sku: "",
+      barcode: "",
       category: "other",
       variety: "",
       description: "",
@@ -386,6 +389,7 @@ export default function ProductFormPage() {
       form.reset({
         name: product.name,
         sku: product.sku,
+        barcode: product.barcode || "",
         category: product.category === "fruit" || product.category === "vegetable" ? "other" : product.category,
         variety: product.variety || "",
         description: product.description || "",
@@ -466,7 +470,7 @@ export default function ProductFormPage() {
     }
   };
 
-  const syncPricingMethodFactors = (methods: ProductFormData["pricingMethods"]) => {
+  const syncPricingMethodFactors = (methods: z.input<typeof productFormSchema>["pricingMethods"]) => {
     return methods.map((method, index) => {
       const resolvedFactor = getMethodFactor(
         {
@@ -587,7 +591,8 @@ export default function ProductFormPage() {
       setLocation("/products");
     },
     onError: (error: any) => {
-      if (error.message.includes("SKU already exists")) {
+      if (error.code === "DUPLICATE_BARCODE") form.setError("barcode", { message: error.message }, { shouldFocus: true });
+      else if (error.message.includes("SKU already exists")) {
         form.setError("sku", {
           message: t("SKU already exists in this branch. Check archived products or choose a different SKU."),
         }, { shouldFocus: true });
@@ -606,10 +611,15 @@ export default function ProductFormPage() {
       const normalizedData = normalizeProductPayload(data);
       const { pricingMethods, ...productData } = normalizedData;
 
-      const res = await apiRequest("PATCH", `/api/products/${params.id}`, {
+      const save = (confirmUnitChange?: boolean) => apiRequest("PATCH", `/api/products/${params.id}`, {
         ...productData,
         lowStockThreshold: Number(data.lowStockThreshold),
         pricingMethods: syncPricingMethodFactors(pricingMethods),
+        confirmUnitChange,
+      });
+      const res = await save().catch(async (error: Error & { code?: string }) => {
+        if (error.code !== "UNIT_CHANGE" || !await confirmAction(t("Changer l’unité de stock ?"), error.message, t("Changer l’unité"))) throw error;
+        return save(true);
       });
 
       const updatedProduct = await res.json();
@@ -623,6 +633,7 @@ export default function ProductFormPage() {
       setLocation("/products");
     },
     onError: (error: any) => {
+      if (error.code === "DUPLICATE_BARCODE") return form.setError("barcode", { message: error.message }, { shouldFocus: true });
       toast({
         variant: "destructive",
         title: t("Failed to update product"),
@@ -683,7 +694,7 @@ export default function ProductFormPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-4">
-        <Button
+        <Button aria-label={t("Back")}
           variant="ghost"
           size="icon"
           onClick={() => setLocation("/products")}
@@ -793,8 +804,8 @@ export default function ProductFormPage() {
                             <Input
                               placeholder={
                                 skuFormat === "simple"
-                                  ? "Ex. : ELE-CAB-042"
-                                  : "Ex. : ELE-CABLE-25-0421"
+                                  ? t("Ex. : ELE-CAB-042")
+                                  : t("Ex. : ELE-CABLE-25-0421")
                               }
                               data-testid="input-sku"
                               {...field}
@@ -835,8 +846,8 @@ export default function ProductFormPage() {
                             {isEditing
                               ? t("SKU cannot be changed after creation")
                               : skuFormat === "simple"
-                                ? "Format: CAT-NAM-SEQ (Ex. : ELE-CAB-042)"
-                                : "Format: CAT-NAME-VAR-OR-SEQ (Ex. : ELE-CABLE-25-0421)"}
+                                ? t("Format: CAT-NAM-SEQ (Ex. : ELE-CAB-042)")
+                                : t("Format: CAT-NAME-VAR-OR-SEQ (Ex. : ELE-CABLE-25-0421)")}
                           </FormDescription>
                           {field.value && (
                             <Badge variant="outline" className="text-xs font-mono">
@@ -849,6 +860,21 @@ export default function ProductFormPage() {
                       </FormItem>
                     )}
                   />
+
+                  <div className="mt-4"><FormField
+                    control={form.control}
+                    name="barcode"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{t("Code-barres")}</FormLabel>
+                        <FormControl>
+                          <Input inputMode="numeric" autoComplete="off" placeholder={t("Scannez ou saisissez le code (facultatif)")} data-testid="input-barcode" {...field}
+                            onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  /></div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -904,10 +930,10 @@ export default function ProductFormPage() {
                             <SelectItem value="piece">{t("Pièce")}</SelectItem>
 <SelectItem value="metre">{t("Mètre")}</SelectItem>
 <SelectItem value="roll">{t("Rouleau")}</SelectItem>
-<SelectItem value="carton">Carton</SelectItem>
+<SelectItem value="carton">{t("Carton")}</SelectItem>
 <SelectItem value="set">{t("Ensemble")}</SelectItem>
 <SelectItem value="bundle">{t("Botte")}</SelectItem>
-<SelectItem value="tube">Tube</SelectItem>
+<SelectItem value="tube">{t("Tube")}</SelectItem>
 <SelectItem value="bucket">{t("Seau")}</SelectItem>
 <SelectItem value="tonne">{t("Tonne")}</SelectItem>
                             <SelectItem value="box">{t("Boîte")}</SelectItem>
@@ -936,7 +962,7 @@ export default function ProductFormPage() {
                           <FormItem>
                             <FormLabel>{t("Sous-unité")}</FormLabel>
                             <FormControl>
-                              <Input placeholder="Ex. : pièce" {...field} />
+                              <Input placeholder={t("Ex. : pièce")} {...field} />
                             </FormControl>
                             <FormDescription>{t("Optional pack level inside one")} {selectedUnit || 'unit'}.</FormDescription>
                             <FormMessage />
@@ -949,7 +975,7 @@ export default function ProductFormPage() {
                         name="subUnitsPerUnit"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>{subUnitName || 'Sub units'} {t("per")} {selectedUnit || 'unit'}</FormLabel>
+                            <FormLabel>{subUnitName || t("Sub units")} {t("per")} {selectedUnit || 'unit'}</FormLabel>
                             <FormControl>
                               <Input type="number" min="0" step="0.01" placeholder={t("e.g., 5")} {...field} />
                             </FormControl>
@@ -989,7 +1015,7 @@ export default function ProductFormPage() {
                         name="weightPerUnit"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>{weightUnit || 'Weight'} {t("per")} {selectedUnit || 'unit'}</FormLabel>
+                            <FormLabel>{weightUnit || t("Weight")} {t("per")} {selectedUnit || 'unit'}</FormLabel>
                             <FormControl>
                               <Input type="number" min="0" step="0.01" placeholder={t("e.g., 20")} {...field} />
                             </FormControl>
@@ -1022,7 +1048,7 @@ export default function ProductFormPage() {
                       </FormLabel>
                       <FormControl>
                         <Input
-                          placeholder="Ex. : 2,5 mm² / modèle 20A"
+                          placeholder={t("Ex. : 2,5 mm² / modèle 20A")}
                           data-testid="input-variety"
                           {...field}
                         />
@@ -1209,7 +1235,7 @@ export default function ProductFormPage() {
                           <div className="flex items-center justify-between">
                             <span className="text-sm font-medium">{t("Sales Method")} {index + 1}</span>
                             {pricingFields.length > 1 && (
-                              <Button
+                              <Button aria-label={t("Delete")}
                                 type="button"
                                 variant="ghost"
                                 size="icon"

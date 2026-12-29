@@ -1,3 +1,4 @@
+import { useActionAccess } from "@/lib/action-permissions";
 import { RecordsPager } from "@/components/records-pager";
 import { useResultsStart } from "@/hooks/use-results-start";
 import { t } from "@/lib/language";
@@ -124,13 +125,13 @@ function formatPaymentDate(value: string | Date | null | undefined) {
     return String(value);
   }
 
-  return format(date, "MMM d, yyyy");
+  return format(date, "PP");
 }
 
 const paymentSchema = z.object({
-  supplierId: z.string().min(1, "Supplier is required"),
-  amount: z.string().min(1, "Amount is required"),
-  paymentMethod: z.string().min(1, "Payment method is required"),
+  supplierId: z.string().min(1, t("Supplier is required")),
+  amount: z.string().min(1, t("Amount is required")),
+  paymentMethod: z.string().min(1, t("Payment method is required")),
   referenceNumber: z.string().optional(),
   notes: z.string().optional(),
 });
@@ -138,6 +139,7 @@ const paymentSchema = z.object({
 type PaymentForm = z.infer<typeof paymentSchema>;
 
 export default function CreditorsPage() {
+  const canPay = useActionAccess("suppliers.manage").canAccess;
   const { toast } = useToast();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -219,14 +221,14 @@ export default function CreditorsPage() {
       const supplier = selectableCreditors.find((c) => c.id.toString() === data.supplierId);
 
       if (!supplier) {
-        throw new Error("Selected supplier not found");
+        throw new Error(t("Selected supplier not found"));
       }
 
       const amount = parseFloat(data.amount || "0");
       const currentBalance = parseFloat(supplier.currentBalance || "0") || 0;
 
       if (!amount || amount <= 0) {
-        throw new Error("Payment amount must be greater than 0");
+        throw new Error(t("Payment amount must be greater than 0"));
       }
 
       if (amount > currentBalance) {
@@ -253,12 +255,12 @@ export default function CreditorsPage() {
         referenceNumber: "",
         notes: "",
       });
-      toast({ title: "Payment recorded successfully" });
+      toast({ title: t("Payment recorded successfully") });
     },
     onError: (error: any) => {
       toast({
         variant: "destructive",
-        title: "Failed to record payment",
+        title: t("Failed to record payment"),
         description: error.message,
       });
     },
@@ -370,13 +372,13 @@ export default function CreditorsPage() {
       <PageHeader
         title={t("Dettes fournisseurs")}
         description={t("Consultez les dettes envers les fournisseurs et enregistrez les remboursements.")}
-        action={{
+        action={canPay && {
           label: t("Enregistrer un paiement"),
           onClick: () => openPaymentDialog(),
           icon: Plus,
         }}
       />
-      <BackDeskModuleTools moduleKey="creditors" moduleLabel="Creditors" tables={['supplier_payments', 'suppliers', 'inventory_batches']} />
+      <BackDeskModuleTools moduleKey="creditors" moduleLabel={t("Creditors")} tables={['supplier_payments', 'suppliers', 'inventory_batches']} />
 
       <div className="module-summary grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
@@ -438,7 +440,7 @@ export default function CreditorsPage() {
         </div>
 
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-full sm:w-[200px]" data-testid="select-status-filter">
+          <SelectTrigger aria-label={t("Statut")} className="w-full sm:w-[200px]" data-testid="select-status-filter">
             <Filter className="mr-2 h-4 w-4" />
             <SelectValue placeholder={t("Statut")} />
           </SelectTrigger>
@@ -454,7 +456,7 @@ export default function CreditorsPage() {
           value={sortBy}
           onValueChange={(value: "highest" | "lowest" | "name") => setSortBy(value)}
         >
-          <SelectTrigger className="w-full sm:w-[200px]" data-testid="select-sort-creditors">
+          <SelectTrigger aria-label={t("Trier par")} className="w-full sm:w-[200px]" data-testid="select-sort-creditors">
             <ArrowRightLeft className="mr-2 h-4 w-4" />
             <SelectValue placeholder={t("Trier par")} />
           </SelectTrigger>
@@ -472,7 +474,7 @@ export default function CreditorsPage() {
             <HandCoins className="mb-4 h-16 w-16 text-muted-foreground/50" />
             <h3 className="mb-2 text-lg font-medium">{t("Aucune dette fournisseur")}</h3>
             <p className="mb-4 text-sm text-muted-foreground">
-              You can add suppliers first, then record supplier credit and payments here.
+              {t("You can add suppliers first, then record supplier credit and payments here.")}
             </p>
             <Button asChild variant="outline">
               <Link href="/suppliers">{t("Voir les fournisseurs")}</Link>
@@ -566,12 +568,13 @@ export default function CreditorsPage() {
                               <Button
                                 variant="outline"
                                 size="sm"
+                                disabled={!canPay}
                                 onClick={() => openPaymentDialog(creditor)}
                                 data-testid={`button-pay-creditor-${creditor.id}`}
                               >
                                 <HandCoins className="mr-1 h-4 w-4" />{t("Payer")}</Button>
 
-                              {balance > 0 && (
+                              {canPay && balance > 0 && (
                                 <Button
                                   variant="secondary"
                                   size="sm"
@@ -592,7 +595,7 @@ export default function CreditorsPage() {
                               }
                             >
                               <History className="mr-1 h-4 w-4" />
-                              {isExpanded ? "Hide" : "Show"}
+                              {isExpanded ? t("Hide") : t("Show")}
                               {isExpanded ? (
                                 <ChevronUp className="ml-1 h-4 w-4" />
                               ) : (
@@ -669,7 +672,7 @@ export default function CreditorsPage() {
           <DialogHeader>
             <DialogTitle>{t("Payer un fournisseur")}</DialogTitle>
             <DialogDescription>
-              Record a payment made to a supplier and reduce the outstanding balance.
+              {t("Record a payment made to a supplier and reduce the outstanding balance.")}
             </DialogDescription>
           </DialogHeader>
 
@@ -690,7 +693,7 @@ export default function CreditorsPage() {
                       <SelectContent>
                         {selectableCreditors.length === 0 ? (
                           <div className="px-3 py-2 text-sm text-muted-foreground">
-                            No suppliers with outstanding balances
+                            {t("No suppliers with outstanding balances")}
                           </div>
                         ) : (
                           selectableCreditors.map((creditor) => (
@@ -775,7 +778,7 @@ export default function CreditorsPage() {
                     <FormLabel>{t("Référence (facultatif)")}</FormLabel>
                     <FormControl>
                       <Input
-                        placeholder="Transaction ID, cheque number, etc."
+                        placeholder={t("Transaction ID, cheque number, etc.")}
                         data-testid="input-creditor-reference"
                         {...field}
                       />
@@ -793,7 +796,7 @@ export default function CreditorsPage() {
                     <FormLabel>{t("Notes (facultatif)")}</FormLabel>
                     <FormControl>
                       <Textarea
-                        placeholder="Add any notes about this payment..."
+                        placeholder={t("Add any notes about this payment...")}
                         className="resize-none"
                         data-testid="input-creditor-notes"
                         {...field}

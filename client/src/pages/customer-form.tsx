@@ -1,3 +1,4 @@
+import { useAuth } from "@/lib/auth-context";
 import { language as uiLanguage } from "@/lib/language";
 import { t } from "@/lib/language";
 import { useEffect } from "react";
@@ -32,11 +33,11 @@ import { useToast } from "@/hooks/use-toast";
 import type { Customer } from "@shared/schema";
 
 const customerFormSchema = z.object({
-  name: z.string().min(1, "Customer name is required"),
+  name: z.string().min(1, t("Customer name is required")),
   type: z.enum(["retail", "wholesale", "restaurant", "hotel", "other"]),
   contactPerson: z.string().optional(),
-  email: z.string().email("Invalid email address").optional().or(z.literal("")),
-  phone: z.string().min(1, "Phone number is required"),
+  email: z.string().email(t("Invalid email address")).optional().or(z.literal("")),
+  phone: z.string().min(1, t("Phone number is required")),
   address: z.string().optional(),
   creditLimit: z.string().optional(),
   notes: z.string().optional(),
@@ -49,8 +50,9 @@ export default function CustomerFormPage() {
   const params = useParams<{ id?: string }>();
   const isEditing = params.id && params.id !== "new";
   const { toast } = useToast();
+  const { isAdmin } = useAuth();
 
-  const { data: customer, isLoading: isLoadingCustomer } = useQuery<Customer>({
+  const { data: customer, isLoading: isLoadingCustomer, isError: customerMissing } = useQuery<Customer>({
     queryKey: ["/api/customers", params.id],
     enabled: !!isEditing,
   });
@@ -140,6 +142,13 @@ export default function CustomerFormPage() {
 
   const isPending = createMutation.isPending || updateMutation.isPending;
 
+  if (isEditing && customerMissing) return (
+    <div className="space-y-4" role="alert">
+      <p>{t("Customer not found or unavailable.")}</p>
+      <Button variant="outline" onClick={() => setLocation("/customers")}>{t("Back")}</Button>
+    </div>
+  );
+
   if (isEditing && isLoadingCustomer) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -151,7 +160,7 @@ export default function CustomerFormPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-4">
-        <Button
+        <Button aria-label={t("Back")}
           variant="ghost"
           size="icon"
           onClick={() => setLocation("/customers")}
@@ -205,7 +214,7 @@ export default function CustomerFormPage() {
                         <SelectContent>
                           <SelectItem value="retail">{t("Détail")}</SelectItem>
                           <SelectItem value="wholesale">{t("Gros")}</SelectItem>
-                          <SelectItem value="restaurant">Restaurant</SelectItem>
+                          <SelectItem value="restaurant">{t("Restaurant")}</SelectItem>
                           <SelectItem value="hotel">{t("Hotel")}</SelectItem>
                           <SelectItem value="other">{t("Autre")}</SelectItem>
                         </SelectContent>
@@ -303,10 +312,11 @@ export default function CustomerFormPage() {
                             step="0.01"
                             placeholder="0.00"
                             data-testid="input-credit-limit"
+                            disabled={!isAdmin}
                             {...field}
                           />
                         </FormControl>
-                        <FormDescription>{t("Montant maximum de crédit autorisé")}</FormDescription>
+                        <FormDescription>{isAdmin ? t("Montant maximum de crédit autorisé") : t("Réservé à l’administrateur")}</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}

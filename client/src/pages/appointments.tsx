@@ -1,3 +1,5 @@
+import { enumLabel } from "@/lib/language";
+import { confirmAction } from "@/lib/confirm-action";
 import { t } from "@/lib/language";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -58,11 +60,11 @@ import type { Appointment, Customer } from "@shared/schema";
 
 const appointmentSchema = z.object({
   customerId: z.number().optional().nullable(),
-  title: z.string().min(1, "Title is required"),
+  title: z.string().min(1, t("Title is required")),
   description: z.string().optional(),
   location: z.string().optional(),
-  startTime: z.string().min(1, "Start time is required"),
-  endTime: z.string().min(1, "End time is required"),
+  startTime: z.string().min(1, t("Start time is required")),
+  endTime: z.string().min(1, t("End time is required")),
   status: z.string().optional(),
 });
 
@@ -128,10 +130,10 @@ export default function AppointmentsPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/appointments"] });
       setIsDialogOpen(false);
       form.reset();
-      toast({ title: "Appointment created successfully" });
+      toast({ title: t("Appointment created successfully") });
     },
     onError: () => {
-      toast({ title: "Failed to create appointment", variant: "destructive" });
+      toast({ title: t("Failed to create appointment"), variant: "destructive" });
     },
   });
 
@@ -148,10 +150,10 @@ export default function AppointmentsPage() {
       setIsDialogOpen(false);
       setEditingAppointment(null);
       form.reset();
-      toast({ title: "Appointment updated successfully" });
+      toast({ title: t("Appointment updated successfully") });
     },
     onError: () => {
-      toast({ title: "Failed to update appointment", variant: "destructive" });
+      toast({ title: t("Failed to update appointment"), variant: "destructive" });
     },
   });
 
@@ -161,10 +163,10 @@ export default function AppointmentsPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/appointments"] });
-      toast({ title: "Appointment deleted successfully" });
+      toast({ title: t("Appointment deleted successfully") });
     },
     onError: () => {
-      toast({ title: "Failed to delete appointment", variant: "destructive" });
+      toast({ title: t("Failed to delete appointment"), variant: "destructive" });
     },
   });
 
@@ -231,19 +233,19 @@ export default function AppointmentsPage() {
     <div className="p-4 md:p-6 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold" data-testid="text-page-title">Appointments</h1>
-          <p className="text-muted-foreground">Manage scheduled appointments</p>
+          <h1 className="text-2xl font-bold" data-testid="text-page-title">{t("Appointments")}</h1>
+          <p className="text-muted-foreground">{t("Manage scheduled appointments")}</p>
         </div>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
             <Button data-testid="button-add-appointment" onClick={() => { setEditingAppointment(null); form.reset(); }}>
               <Plus className="h-4 w-4 mr-2" />
-              New Appointment
+              {t("New Appointment")}
             </Button>
           </DialogTrigger>
           <DialogContent className="max-w-md">
             <DialogHeader>
-              <DialogTitle>{editingAppointment ? "Edit Appointment" : "New Appointment"}</DialogTitle>
+              <DialogTitle>{editingAppointment ? t("Edit Appointment") : t("New Appointment")}</DialogTitle>
             </DialogHeader>
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -252,9 +254,9 @@ export default function AppointmentsPage() {
                   name="title"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Title</FormLabel>
+                      <FormLabel>{t("Title")}</FormLabel>
                       <FormControl>
-                        <Input placeholder="Appointment title" {...field} data-testid="input-title" />
+                        <Input placeholder={t("Appointment title")} {...field} data-testid="input-title" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -265,18 +267,18 @@ export default function AppointmentsPage() {
                   name="customerId"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Customer (Optional)</FormLabel>
+                      <FormLabel>{t("Customer (Optional)")}</FormLabel>
                       <Select
                         value={field.value?.toString() || "none"}
                         onValueChange={(value) => field.onChange(value === "none" ? null : parseInt(value))}
                       >
                         <FormControl>
                           <SelectTrigger data-testid="select-customer">
-                            <SelectValue placeholder="Select customer (optional)" />
+                            <SelectValue placeholder={t("Select customer (optional)")} />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          <SelectItem value="none">No customer</SelectItem>
+                          <SelectItem value="none">{t("No customer")}</SelectItem>
                           {customers.map((customer) => (
                             <SelectItem key={customer.id} value={customer.id.toString()}>
                               {customer.name}
@@ -293,9 +295,9 @@ export default function AppointmentsPage() {
                   name="location"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Location (Optional)</FormLabel>
+                      <FormLabel>{t("Location (Optional)")}</FormLabel>
                       <FormControl>
-                        <Input placeholder="Meeting location" {...field} data-testid="input-location" />
+                        <Input placeholder={t("Meeting location")} {...field} data-testid="input-location" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -307,7 +309,7 @@ export default function AppointmentsPage() {
                     name="startTime"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Start Time</FormLabel>
+                        <FormLabel>{t("Start Time")}</FormLabel>
                         <FormControl>
                           <Input type="datetime-local" {...field} data-testid="input-start-time" />
                         </FormControl>
@@ -320,7 +322,7 @@ export default function AppointmentsPage() {
                     name="endTime"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>End Time</FormLabel>
+                        <FormLabel>{t("End Time")}</FormLabel>
                         <FormControl>
                           <Input type="datetime-local" {...field} data-testid="input-end-time" />
                         </FormControl>
@@ -334,9 +336,9 @@ export default function AppointmentsPage() {
                   name="description"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Description (Optional)</FormLabel>
+                      <FormLabel>{t("Description (Optional)")}</FormLabel>
                       <FormControl>
-                        <Textarea placeholder="Appointment details..." {...field} data-testid="input-description" />
+                        <Textarea placeholder={t("Appointment details...")} {...field} data-testid="input-description" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -352,15 +354,15 @@ export default function AppointmentsPage() {
                         <Select value={field.value} onValueChange={field.onChange}>
                           <FormControl>
                             <SelectTrigger data-testid="select-status">
-                              <SelectValue placeholder="Select status" />
+                              <SelectValue placeholder={t("Select status")} />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            <SelectItem value="scheduled">Scheduled</SelectItem>
+                            <SelectItem value="scheduled">{t("Scheduled")}</SelectItem>
                             <SelectItem value="confirmed">{t("Confirmed")}</SelectItem>
                             <SelectItem value="completed">{t("Completed")}</SelectItem>
                             <SelectItem value="cancelled">{t("Cancelled")}</SelectItem>
-                            <SelectItem value="no_show">No Show</SelectItem>
+                            <SelectItem value="no_show">{t("No Show")}</SelectItem>
                           </SelectContent>
                         </Select>
                         <FormMessage />
@@ -390,7 +392,7 @@ export default function AppointmentsPage() {
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Upcoming</CardTitle>
+            <CardTitle className="text-sm font-medium">{t("Upcoming")}</CardTitle>
             <Calendar className="h-4 w-4 text-blue-500" />
           </CardHeader>
           <CardContent>
@@ -419,16 +421,16 @@ export default function AppointmentsPage() {
 
       <div className="flex items-center gap-4">
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-[180px]" data-testid="select-status-filter">
+          <SelectTrigger aria-label={t("Filter by status")} className="w-[180px]" data-testid="select-status-filter">
             <SelectValue placeholder={t("Filter by status")} />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">{t("All Status")}</SelectItem>
-            <SelectItem value="scheduled">Scheduled</SelectItem>
+            <SelectItem value="scheduled">{t("Scheduled")}</SelectItem>
             <SelectItem value="confirmed">{t("Confirmed")}</SelectItem>
             <SelectItem value="completed">{t("Completed")}</SelectItem>
             <SelectItem value="cancelled">{t("Cancelled")}</SelectItem>
-            <SelectItem value="no_show">No Show</SelectItem>
+            <SelectItem value="no_show">{t("No Show")}</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -438,9 +440,9 @@ export default function AppointmentsPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Title</TableHead>
+                <TableHead>{t("Title")}</TableHead>
                 <TableHead>{t("Client")}</TableHead>
-                <TableHead>Date & Time</TableHead>
+                <TableHead>{t("Date & Time")}</TableHead>
                 <TableHead>{t("Location")}</TableHead>
                 <TableHead>{t("Status")}</TableHead>
                 <TableHead className="text-right">{t("Actions")}</TableHead>
@@ -450,7 +452,7 @@ export default function AppointmentsPage() {
               {filteredAppointments.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
-                    No appointments found
+                    {t("No appointments found")}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -463,7 +465,7 @@ export default function AppointmentsPage() {
                       <TableCell>{appointment.customerName || "-"}</TableCell>
                       <TableCell>
                         <div className="flex flex-col">
-                          <span>{format(new Date(appointment.startTime), "MMM d, yyyy")}</span>
+                          <span>{format(new Date(appointment.startTime), "PP")}</span>
                           <span className="text-sm text-muted-foreground">
                             {format(new Date(appointment.startTime), "h:mm a")} -{" "}
                             {format(new Date(appointment.endTime), "h:mm a")}
@@ -483,12 +485,12 @@ export default function AppointmentsPage() {
                       <TableCell>
                         <Badge className={statusColors[appointment.status as keyof typeof statusColors]}>
                           <StatusIcon className="h-3 w-3 mr-1" />
-                          {appointment.status.replace("_", " ")}
+                          {enumLabel(appointment.status)}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
-                          <Button
+                          <Button aria-label={t("Edit")}
                             size="icon"
                             variant="ghost"
                             onClick={() => handleEdit(appointment)}
@@ -496,10 +498,10 @@ export default function AppointmentsPage() {
                           >
                             <Edit className="h-4 w-4" />
                           </Button>
-                          <Button
+                          <Button aria-label={t("Delete")}
                             size="icon"
                             variant="ghost"
-                            onClick={() => deleteMutation.mutate(appointment.id)}
+                            onClick={async () => { if (await confirmAction(t("Supprimer ce rendez-vous ?"), appointment.title, t("Supprimer"))) deleteMutation.mutate(appointment.id); }}
                             disabled={deleteMutation.isPending}
                             data-testid={`button-delete-${appointment.id}`}
                           >

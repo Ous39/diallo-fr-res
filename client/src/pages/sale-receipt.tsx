@@ -1,3 +1,4 @@
+import { t } from "@/lib/language";
 import { CancelDocument,useWindows } from "@/components/corrections";
 import { DocumentFrame } from "@/components/document-frame";
 import { useActionAccess } from "@/lib/action-permissions";
@@ -65,7 +66,7 @@ export default function SaleReceiptPage({previewId,onCancelled}: {previewId?:num
             <div className="flex flex-wrap justify-between"><span>{tr("Sous-total","Subtotal")}</span>{formatGMD(data.subtotal)}</div>
             <div className="flex flex-wrap justify-between"><span>{tr("Remise","Discount")}</span>−{formatGMD(data.discount || 0)}</div>
           </>}
-          <div className="flex flex-wrap justify-between gap-2 font-bold text-lg"><span>Total</span>{formatGMD(data.total)}</div>
+          <div className="flex flex-wrap justify-between gap-2 font-bold text-lg"><span>{t("Total")}</span>{formatGMD(data.total)}</div>
           <div className="flex flex-wrap justify-between"><span>{tr("Payé","Paid")}</span>{formatGMD(data.amountPaid)}</div>
           <div className="flex flex-wrap justify-between pt-3 border-t gap-2 font-semibold"><span>{tr("Reste à payer","Balance due")}</span>
             <span className={Number(data.balance)>0?"text-destructive":"text-emerald-700 dark:text-emerald-400"}>{formatGMD(data.balance)}</span>

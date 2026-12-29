@@ -1,3 +1,4 @@
+import { serverText } from "@/lib/server-text";
 import { useResultsStart } from "@/hooks/use-results-start";
 import { t } from "@/lib/language";
 import { useState, useEffect, useMemo } from "react";
@@ -235,14 +236,14 @@ export default function ActivityLogPage() {
             />
           </div>
           <Select value={entityFilter} onValueChange={setEntityFilter}>
-            <SelectTrigger className="w-full sm:w-[180px]">
+            <SelectTrigger aria-label={t("Filter by type")} className="w-full sm:w-[180px]">
               <SelectValue placeholder={t("Filter by type")} />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">{t("All Types")}</SelectItem>
               {entityTypes.map((type) => (
                 <SelectItem key={type} value={type} className="capitalize">
-                  {type}
+                  {serverText(type)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -253,11 +254,11 @@ export default function ActivityLogPage() {
                 <Calendar className="h-4 w-4" />
                 {dateFrom || dateTo ? (
                   <span>
-                    {dateFrom ? format(dateFrom, "MMM d") : "Any"} –{" "}
-                    {dateTo ? format(dateTo, "MMM d") : "Any"}
+                    {dateFrom ? format(dateFrom, "PP") : t("Any")} –{" "}
+                    {dateTo ? format(dateTo, "PP") : t("Any")}
                   </span>
                 ) : (
-                  "Date range"
+                  t("Date range")
                 )}
               </Button>
             </PopoverTrigger>
@@ -288,7 +289,7 @@ export default function ActivityLogPage() {
           </Popover>
           {(search || entityFilter !== "all" || dateFrom || dateTo) && (
             <Button variant="ghost" size="sm" onClick={clearFilters}>
-              Reset all
+              {t("Reset all")}
             </Button>
           )}
         </div>
@@ -296,23 +297,23 @@ export default function ActivityLogPage() {
           <Card>
             <CardContent className="flex flex-col items-center justify-center py-16">
               <ClipboardList className="h-16 w-16 text-muted-foreground/50 mb-4" />
-              <h3 className="text-lg font-medium mb-2">No activity found</h3>
+              <h3 className="text-lg font-medium mb-2">{t("No activity found")}</h3>
               <p className="text-sm text-muted-foreground text-center">
                 {search || entityFilter !== "all" || dateFrom || dateTo
-                  ? "Try adjusting your filters"
-                  : "Activity will appear here as users interact with the system"}
+                  ? t("Try adjusting your filters")
+                  : t("Activity will appear here as users interact with the system")}
               </p>
             </CardContent>
           </Card>
         ) : (
           <>
-            <div className="text-sm text-muted-foreground mb-2">{t("Showing")}{paginatedLogs.length} {t("of")} {filteredLogs.length} {t("entries")}
+            <div className="text-sm text-muted-foreground mb-2">{t("Showing")} {paginatedLogs.length} {t("of")} {filteredLogs.length} {t("entries")}
             </div>
             <div ref={resultStart} className="space-y-3">
               {paginatedLogs.map((log) => {
                 const actionStyle = getActionStyle(log.action);
                 const isExpanded = expandedDetailsId === log.id;
-                const detailsText = log.details || "";
+                const detailsText = serverText(log.details || "");
                 const shouldTruncate = detailsText.length > 120 && !isExpanded;
                 return (
                   <div
@@ -325,9 +326,9 @@ export default function ActivityLogPage() {
                     <div className="flex-1 min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-medium">{log.userName}</span>
-                        <span className="text-muted-foreground">{log.action}</span>
+                        <span className="text-muted-foreground">{serverText(log.action)}</span>
                         <Badge variant="outline" className="capitalize">
-                          {log.entityType}
+                          {serverText(log.entityType)}
                         </Badge>
                         {log.entityId && (
                           <span className="text-xs text-muted-foreground">ID: {log.entityId}</span>
@@ -343,7 +344,7 @@ export default function ActivityLogPage() {
                               className="h-auto p-0 ml-1 text-xs"
                               onClick={() => setExpandedDetailsId(isExpanded ? null : log.id)}
                             >
-                              {isExpanded ? "Show less" : "Show more"}
+                              {isExpanded ? t("Show less") : t("Show more")}
                             </Button>
                           )}
                         </div>
@@ -357,7 +358,7 @@ export default function ActivityLogPage() {
                             </span>
                           </TooltipTrigger>
                           <TooltipContent>
-                            {format(new Date(log.createdAt), "MMM d, yyyy h:mm:ss a")}
+                            {format(new Date(log.createdAt), "PPpp")}
                           </TooltipContent>
                         </Tooltip>
                         {log.ipAddress && <span>IP: {log.ipAddress}</span>}
@@ -366,7 +367,7 @@ export default function ActivityLogPage() {
                     <div className="flex items-center gap-2 shrink-0 self-start">
                       <Badge className={`border-transparent ${actionStyle.color} flex items-center gap-1`}>
                         {actionStyle.icon}
-                        {log.action.split(" ")[0]}
+                        {serverText(log.entityType)}
                       </Badge>
                     </div>
                   </div>
@@ -400,7 +401,7 @@ export default function ActivityLogPage() {
                       setCurrentPage(1);
                     }}
                   >
-                    <SelectTrigger className="w-[100px]">
+                    <SelectTrigger aria-label={t("Rows per page")} className="w-[100px]">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>

@@ -1,6 +1,8 @@
 import "dotenv/config";
 import {pool} from "./db";
 import { productionIssues, uploadsAccessible } from "./services/deployment";
+import "./async-routes";
+import compression from "compression";
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
@@ -9,6 +11,8 @@ import { createServer } from "http";
 
 const app = express();
 app.disable("x-powered-by");
+// Errors outside a request (timers, idle connections) are logged, never fatal during a sale.
+process.on("unhandledRejection", reason => console.error("Unhandled rejection", reason instanceof Error ? reason.message : "unknown"));
 app.set("trust proxy", process.env.TRUST_PROXY === "true" ? 1 : false);
 const httpServer = createServer(app);
 
@@ -18,11 +22,14 @@ declare module "http" {
   }
 }
 
+// Lists such as the sales history are large and repetitive: compressed they are about ten times smaller.
+app.use(compression());
 app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader("Permissions-Policy", "camera=(self), microphone=(), geolocation=()");
+  if (req.secure) res.setHeader("Strict-Transport-Security", "max-age=15552000");
   if (req.path.startsWith("/api")) {
     res.setHeader("Cache-Control", "no-store");
   }
@@ -126,13 +133,13 @@ app.use((req, res, next) => {
   if (process.env.ENABLE_SEED_DATA === "true") {
     throw new Error("Demo seeding disabled for this client edition");
   }
-  app.get("/healthz", (_req, res) => res.json({status: "ok", release: "1.0.0-rc.15"}));
+  app.get("/healthz", (_req, res) => res.json({status: "ok", release: "1.0.0-rc.16"}));
   // Keep liveness cheap. Only the readiness endpoint touches the database.
   app.get("/readyz", async (_req,res)=>{
     res.set("Cache-Control","no-store");
     try {
       const probe = {
-        text:"select s.checkout_request_id, s.cancelled_at, o.sale_id, c.locked_period, a.action_key from sales s, orders o, cash_settlements c, action_permissions a limit 0",
+        text:"select s.checkout_request_id, s.cancelled_at, o.sale_id, c.locked_period, a.action_key, p.barcode from sales s, orders o, cash_settlements c, action_permissions a, products p limit 0",
         query_timeout:3000,
       };
       await pool.query(probe);

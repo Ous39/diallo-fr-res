@@ -2,7 +2,7 @@ import QRCode from "qrcode";
 import { receiptView, receiptStyle, fullyPaid, type ReceiptData, type ReceiptLanguage } from "./receipt-content.ts";
 import { designCss } from "./receipt-designs.ts";
 
-export type ReceiptOptions = {paperWidth?: "standard" | "88mm" | "80mm" | "58mm" | "A4"; autoPrint?: boolean; controls?: boolean; lang?: ReceiptLanguage};
+export type ReceiptOptions = {paperWidth?: "standard" | "88mm" | "80mm" | "58mm" | "A4"; autoPrint?: boolean; controls?: boolean; publicLink?: string; lang?: ReceiptLanguage};
 
 function escapeHtml(value: unknown) {
   return String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"}[ch]!));
@@ -38,14 +38,25 @@ export function receiptMarkup(data: ReceiptData, options: ReceiptOptions = {}, f
   const footer = [b?.footerLine1 || "Merci pour votre confiance !", b?.footerLine2 || "Quincaillerie générale"]
     .map(line => lang === "fr" ? line : line === "Merci pour votre confiance !" ? "Thank you for your business!" : line === "Quincaillerie générale" ? "General hardware store" : line);
   const controls = options.controls || options.autoPrint;
+  // Customers opening their link can send the receipt on as an image, or keep it.
+  const link = options.publicLink ? esc(options.publicLink) : "", query = lang === "en" ? "?lang=en" : "", save = query ? "&amp;download=1" : "?download=1";
+  const file = v.number.replace(/[^A-Za-z0-9_-]/g, "_") + ".png";
+  const publicBar = link && controls ? `<nav class="bar"><button id="share" type="button" data-image="${link}/image.png${query}" data-file="${esc(file)}" data-title="${esc(v.heading + " " + v.number)}" hidden>${tr("Partager","Share")}</button>
+    <a href="${link}/image.png${query}${save}" download>${tr("Image PNG","PNG image")}</a><a href="${link}/receipt.pdf${query}${save}" download>PDF</a><button id="print" class="plain" type="button">${tr("Imprimer","Print")}</button></nav>` : "";
   return `<!doctype html><html lang="${lang}"><head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  ${link ? `<meta property="og:type" content="website"><meta property="og:title" content="${esc(v.heading)} ${esc(v.number)}"><meta property="og:site_name" content="${esc(v.business)}">
+  <meta property="og:description" content="${esc(v.status)}"><meta property="og:url" content="${link}"><meta property="og:image" content="${link}/image.png${query}"><meta property="og:image:type" content="image/png">` : ""}
   <title>${esc(v.heading)} ${esc(v.number)} · ${esc(v.business)}</title>
   <style>
     * {box-sizing:border-box}
     body {margin:0; background:${controls ? "#edf1f5" : "white"}; color:#121c2b; font:14px/1.36 Arial,sans-serif}
     nav {padding:12px;text-align:center}
     button {border:0;border-radius:8px;background:#174d85;color:white;padding:12px 24px;font-weight:bold;font-size:16px;cursor:pointer}
+    .bar {position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;background:#fff;box-shadow:0 1px 8px #14283f1f;margin-bottom:14px;padding:10px 12px}
+    .bar :is(a,button) {flex:1 1 auto;max-width:190px;min-height:46px;display:grid;place-items:center;padding:0 14px;border-radius:10px;font:600 15px Arial,sans-serif;text-decoration:none;color:#174d85;background:#eaf1f9}
+    .bar #share {flex-basis:100%;max-width:404px;background:#08794b;color:#fff}
+    .bar [hidden] {display:none}
     [data-receipt-root] {width: 420px;max-width:100%;background:white;margin:0 auto;padding:18px;overflow-wrap:anywhere}
     .receipt-qr {margin:0 auto 8px;break-inside:avoid}
     .receipt-qr svg {display:block;margin:auto}
@@ -87,7 +98,7 @@ export function receiptMarkup(data: ReceiptData, options: ReceiptOptions = {}, f
       ${thermal?'main,main * {color:black!important;border-color:black!important;background:white!important}':''}
     }
   </style></head><body>
-  ${controls ? `<nav><button id="print" type="button">${tr("Imprimer","Print")}</button></nav>` : ""}
+  ${publicBar || (controls ? `<nav><button id="print" type="button">${tr("Imprimer","Print")}</button></nav>` : "")}
   <main data-receipt-root data-style="${style}">
     <header>
       ${brand ? `<img alt="" src="${esc(brand)}">` : ""}
@@ -112,7 +123,20 @@ export function receiptMarkup(data: ReceiptData, options: ReceiptOptions = {}, f
   </main>
   ${controls ? `<script>
     document.getElementById("print").addEventListener("click", () => window.print());
+    ${link ? `const share = document.getElementById("share");
+    // The image is loaded first: phones only open their share menu right after a tap.
+    if (navigator.canShare) fetch(share.dataset.image).then(answer => { if (!answer.ok) throw Error(); return answer.blob(); }).then(blob => {
+      const data = { files: [new File([blob], share.dataset.file, { type: "image/png" })], title: share.dataset.title };
+      if (!navigator.canShare(data)) return;
+      share.hidden = false;
+      share.addEventListener("click", () => navigator.share(data).catch(() => {}));
+    }).catch(() => {});` : ""}
     ${options.autoPrint ? 'window.addEventListener("load", async () => { await document.fonts.ready; requestAnimationFrame(() => setTimeout(() => window.print(), 80)); }, {once:true});' : ""}
   </script>` : ""}
   </body></html>`;
 }
+
+/** Shown when a receipt link is wrong or older than its limit. */
+export const missingReceiptPage = () => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Diallo &amp; Frères</title>
+<style>body{font:17px/1.5 Arial,sans-serif;color:#1b3047;text-align:center;padding:18vh 24px;margin:0}h1{font-size:22px}p{max-width:360px;margin:8px auto}a{color:#174d85}</style></head>
+<body><h1>Ce lien n’est plus valide</h1><p>Demandez un nouveau reçu à la boutique.</p><p><small>This receipt link is no longer valid. Ask the shop for a new one.</small></p><p><a href="/shop">Diallo &amp; Frères</a></p></body></html>`;

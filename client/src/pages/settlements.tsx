@@ -1,3 +1,4 @@
+import { serverText } from "@/lib/server-text";
 import { preferences } from "@/lib/preferences";
 import { cashAmount, cashDifference, previousRange, inPeriod } from "@shared/reporting";
 import { useActionAccess } from "@/lib/action-permissions";
@@ -411,7 +412,7 @@ export default function SettlementsPage() {
       const response = await fetch(`/api/settlements?${baseQueryParams}`, { credentials: "include" });
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.message || t("Failed to fetch settlements"));
+        throw new Error(errorData.message ? serverText(errorData.message) : t("Failed to fetch settlements"));
       }
       const data = await response.json();
       if (!data?.sales || !data?.expenses || !data?.payments) throw new Error(t("Failed to fetch settlements"));
@@ -431,7 +432,7 @@ export default function SettlementsPage() {
       const response = await fetch(`/api/settlements/details?${baseQueryParams}`, { credentials: "include" });
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.message || t("Failed to fetch settlement details"));
+        throw new Error(errorData.message ? serverText(errorData.message) : t("Failed to fetch settlement details"));
       }
       return response.json();
     },
@@ -448,7 +449,7 @@ export default function SettlementsPage() {
       const response = await fetch(`/api/settlements/reconcile?${baseQueryParams}`, { credentials: "include" });
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.message || t("Failed to fetch reconciliation status"));
+        throw new Error(errorData.message ? serverText(errorData.message) : t("Failed to fetch reconciliation status"));
       }
       const data = await response.json();
       return data.status || data;
@@ -477,7 +478,7 @@ export default function SettlementsPage() {
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.message || t("Failed to fetch notes"));
+        throw new Error(errorData.message ? serverText(errorData.message) : t("Failed to fetch notes"));
       }
 
       const data = await response.json();
@@ -500,7 +501,7 @@ export default function SettlementsPage() {
       });
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
-        throw new Error(errorData.message || t("Failed to load advanced settlement summary"));
+        throw new Error(errorData.message ? serverText(errorData.message) : t("Failed to load advanced settlement summary"));
       }
       const data = await res.json();
       if (!data?.cashAccountability || !data?.totals) throw new Error(t("Failed to fetch settlements"));
@@ -522,7 +523,7 @@ export default function SettlementsPage() {
       });
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
-        throw new Error(errorData.message || t("Failed to load saved settlements"));
+        throw new Error(errorData.message ? serverText(errorData.message) : t("Failed to load saved settlements"));
       }
       return res.json();
     },
@@ -709,7 +710,7 @@ export default function SettlementsPage() {
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.message || t("Failed to save notes"));
+        throw new Error(errorData.message ? serverText(errorData.message) : t("Failed to save notes"));
       }
 
       await refetchNotes();
@@ -745,7 +746,7 @@ export default function SettlementsPage() {
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.message || t("Failed to reconcile"));
+        throw new Error(errorData.message ? serverText(errorData.message) : t("Failed to reconcile"));
       }
 
       await Promise.all([refetchReconciliation(), refetchSettlement()]);
@@ -831,7 +832,7 @@ export default function SettlementsPage() {
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.message || t("Failed to approve expenses"));
+        throw new Error(errorData.message ? serverText(errorData.message) : t("Failed to approve expenses"));
       }
 
       await Promise.all([refetchSettlement(), refetchAdvancedSummary(),
@@ -1087,7 +1088,7 @@ export default function SettlementsPage() {
         description={t("Track user sales, payments, expenses, reconciliation, and advanced cash settlement.")}
       >
         <div className="flex flex-wrap gap-2">
-          <BackDeskModuleTools moduleKey="settlements" moduleLabel="Settlements" tables={['cash_settlements', 'settlement_history']} />
+          <BackDeskModuleTools moduleKey="settlements" moduleLabel={t("Settlements")} tables={['cash_settlements', 'settlement_history']} />
 
           <Button variant="outline" size="sm" aria-label={t("Imprimer")} onClick={() => window.print()} disabled={isLoading} className="hidden sm:flex">
             <Printer className="h-4 w-4 mr-2" />{t("Imprimer")}</Button>
@@ -1205,7 +1206,7 @@ export default function SettlementsPage() {
                     setShowReconciliation(false);
                   }}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger aria-label={t("All Users")}>
                     <SelectValue placeholder={t("All Users")} />
                   </SelectTrigger>
                   <SelectContent>
@@ -1233,7 +1234,7 @@ export default function SettlementsPage() {
                     handleBranchChange(value);
                   }}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger aria-label={t("All Branches")}>
                     <SelectValue placeholder={t("All Branches")} />
                   </SelectTrigger>
                   <SelectContent>
@@ -1279,7 +1280,7 @@ export default function SettlementsPage() {
             <div className="min-w-0">
               <label className="text-sm font-medium mb-2 block">{t("Export Format")}</label>
               <Select value={exportFormat} onValueChange={(value: "csv" | "pdf") => setExportFormat(value)}>
-                <SelectTrigger>
+                <SelectTrigger aria-label={t("Select format")}>
                   <SelectValue placeholder={t("Select format")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -1397,7 +1398,7 @@ export default function SettlementsPage() {
             <div className="space-y-2">
               <Label>{t("Settlement type")}</Label>
               <Select value={settlementType} onValueChange={(value: SettlementType) => applySettlementPreset(value)}>
-                <SelectTrigger>
+                <SelectTrigger aria-label={t("Settlement type")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -2425,7 +2426,7 @@ export default function SettlementsPage() {
                     value={filterType}
                     onValueChange={(value: "all" | "sale" | "payment" | "expense") => setFilterType(value)}
                   >
-                    <SelectTrigger className="w-[140px]">
+                    <SelectTrigger aria-label={t("Filter by type")} className="w-[140px]">
                       <Filter className="h-4 w-4 mr-2" />
                       <SelectValue placeholder={t("Filter by type")} />
                     </SelectTrigger>

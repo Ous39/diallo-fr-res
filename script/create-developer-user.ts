@@ -5,7 +5,7 @@ import { db, pool } from "../server/db";
 import { users } from "../shared/schema";
 
 async function main() {
-  const email = process.env.DEVELOPER_EMAIL || "developer@jallowsfruits.gm";
+  const email = process.env.DEVELOPER_EMAIL || "developer@oceanbrown.gm";
   const password = process.env.DEVELOPER_PASSWORD;
   const firstName = process.env.DEVELOPER_FIRST_NAME || "Developer";
   const lastName = process.env.DEVELOPER_LAST_NAME || "Studio";

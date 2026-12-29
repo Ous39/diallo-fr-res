@@ -200,7 +200,7 @@ const TrendIndicator = ({ value, label }: { value: number; label?: string }) => 
       }`}
     >
       <Icon className="h-4 w-4" />
-      <span>{Math.abs(value).toFixed(1)}%</span>
+      <span>{Math.abs(value).toLocaleString(language === "fr" ? "fr-SN" : "en-GB", { maximumFractionDigits: 1 })} %</span>
       {label && <span className="text-muted-foreground ml-1">{label}</span>}
     </div>
   );
@@ -511,9 +511,9 @@ function ReportContent() {
       <div className="finance-page reports-page space-y-5">
         <PageHeader title={t("Rapports")} description={t("Consultez les ventes, stocks et finances du commerce.")}>
           <div className="flex flex-wrap items-center gap-2">
-            <BackDeskModuleTools moduleKey="reports" moduleLabel="Reports" tables={['sales', 'payments', 'expenses', 'orders', 'activity_logs']} />
+            <BackDeskModuleTools moduleKey="reports" moduleLabel={t("Reports")} tables={['sales', 'payments', 'expenses', 'orders', 'activity_logs']} />
             <Select value={periodPreset} onValueChange={handlePeriodPresetChange}>
-              <SelectTrigger className="w-full sm:w-[220px]">
+              <SelectTrigger aria-label={t("Période")} className="w-full sm:w-[220px]">
                 <Calendar className="h-4 w-4 mr-2" />
                 <SelectValue placeholder={t("Période")} />
               </SelectTrigger>
@@ -742,7 +742,7 @@ function ReportContent() {
                           <BarChart data={chartData.salesTrend}>
                             <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                             <XAxis dataKey="date" tickFormatter={formatDateLabel} className="text-xs" />
-                            <YAxis className="text-xs" />
+                            <YAxis allowDecimals={false} className="text-xs" />
                             <ReTooltip
                               formatter={(value: number) => [value, t("Ventes")]}
                               labelFormatter={formatDateLabel}
@@ -766,7 +766,7 @@ function ReportContent() {
                         <ResponsiveContainer width="100%" height={250}>
                           <BarChart data={chartData.paymentMethods} layout="vertical">
                             <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                            <XAxis type="number" className="text-xs" />
+                            <XAxis type="number" allowDecimals={false} className="text-xs" />
                             <YAxis
                               type="category"
                               dataKey="name"
@@ -774,7 +774,7 @@ function ReportContent() {
                               tickFormatter={formatStatus}
                               width={100}
                             />
-                            <ReTooltip formatter={(value: number) => [value, "Payments"]} />
+                            <ReTooltip formatter={(value: number) => [value, t("Payments")]} />
                             <Bar dataKey="value" fill={CHART_COLORS[2]} radius={[0, 4, 4, 0]} />
                           </BarChart>
                         </ResponsiveContainer>
@@ -823,7 +823,7 @@ function ReportContent() {
                           <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                           <XAxis dataKey="date" tickFormatter={formatDateLabel} className="text-xs" />
                           <YAxis yAxisId="left" className="text-xs" />
-                          <YAxis yAxisId="right" orientation="right" className="text-xs" />
+                          <YAxis yAxisId="right" orientation="right" allowDecimals={false} className="text-xs" />
                           <ReTooltip
                             formatter={(value: number, name: string) => [
                               name === t("Revenue") ? formatGMD(safeNumber(value).toFixed(2)) : safeNumber(value),
@@ -977,7 +977,7 @@ function ReportContent() {
                               ([date, count]) => ({date, count}))}>
                               <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                               <XAxis dataKey="date" tickFormatter={formatDateLabel} className="text-xs" />
-                              <YAxis className="text-xs" />
+                              <YAxis allowDecimals={false} className="text-xs" />
                               <ReTooltip labelFormatter={formatDateLabel} />
                               <Legend />
                               <Line type="monotone" dataKey="count" stroke={CHART_COLORS[0]} name={t("Orders")} />

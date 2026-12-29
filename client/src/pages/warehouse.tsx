@@ -1,3 +1,5 @@
+import { serverText } from "@/lib/server-text";
+import { amount, quantity as amountOf, unitName } from "@/lib/units";
 import { RecordsPager } from "@/components/records-pager";
 import { useResultsStart } from "@/hooks/use-results-start";
 import { t } from "@/lib/language";
@@ -123,11 +125,11 @@ const quickReasons: Record<string, string[]> = {
 };
 
 const stockMovementSchema = z.object({
-  productId: z.string().min(1, "Product is required"),
+  productId: z.string().min(1, t("Product is required")),
   batchId: z.string().optional(),
   movementType: z.enum(["in", "out", "adjustment", "transfer", "return", "damage"]),
-  quantity: z.string().min(1, "Quantity is required").refine((value) => parseNumber(value) > 0, "Quantity must be greater than 0"),
-  unitCost: z.string().min(1, "Unit cost is required").refine((value) => parseNumber(value) >= 0, "Unit cost must be 0 or greater"),
+  quantity: z.string().min(1, t("Quantity is required")).refine((value) => parseNumber(value) > 0, t("Quantity must be greater than 0")),
+  unitCost: z.string().min(1, t("Unit cost is required")).refine((value) => parseNumber(value) >= 0, t("Unit cost must be 0 or greater")),
   reason: z.string().optional(),
   notes: z.string().optional(),
   referenceNumber: z.string().optional(),
@@ -183,7 +185,7 @@ export default function WarehousePage() {
 
       const url = `/api/stock-movements${params.toString() ? `?${params.toString()}` : ""}`;
       const res = await fetch(url, { credentials: "include" });
-      if (!res.ok) throw new Error("Failed to fetch stock movements");
+      if (!res.ok) throw new Error(t("Failed to fetch stock movements"));
       return res.json();
     },
   });
@@ -314,29 +316,29 @@ export default function WarehousePage() {
   const createMutation = useMutation({
     mutationFn: async (data: StockMovementForm) => {
       if (!canCreateStockMovement) {
-        throw new Error("You do not have permission to record stock movements.");
+        throw new Error(t("You do not have permission to record stock movements."));
       }
       if (data.movementType === "adjustment" && !canAdjustStock) {
-        throw new Error("You do not have permission to perform stock adjustments.");
+        throw new Error(t("You do not have permission to perform stock adjustments."));
       }
       const qty = parseNumber(data.quantity);
       const normalizedBatchId = createsBatch || data.batchId === AUTO_BATCH_VALUE ? "" : data.batchId;
       const batch = normalizedBatchId ? selectableBatches.find((b) => b.id === parseInt(normalizedBatchId, 10)) : null;
 
       if (!qty || qty <= 0) {
-        throw new Error("Quantity must be greater than 0");
+        throw new Error(t("Quantity must be greater than 0"));
       }
 
       if (batchRequiredForOutgoing && !normalizedBatchId) {
-        throw new Error("Please select a batch for this stock movement");
+        throw new Error(t("Please select a batch for this stock movement"));
       }
 
       if (normalizedBatchId && !batch) {
-        throw new Error("Selected batch was not found for this product");
+        throw new Error(t("Selected batch was not found for this product"));
       }
 
       if (batchRequiredForOutgoing && batch && qty > parseNumber(batch.remainingQuantity)) {
-        throw new Error("Selected batch does not have enough remaining quantity");
+        throw new Error(t("Selected batch does not have enough remaining quantity"));
       }
 
       const res = await apiRequest("POST", "/api/stock-movements", {
@@ -355,8 +357,8 @@ export default function WarehousePage() {
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
 
       toast({
-        title: "Stock movement recorded successfully",
-        description: "Warehouse movement saved and inventory updated",
+        title: t("Stock movement recorded successfully"),
+        description: t("Warehouse movement saved and inventory updated"),
       });
 
       setIsDialogOpen(false);
@@ -375,19 +377,19 @@ export default function WarehousePage() {
     onError: (error: any) => {
       toast({
         variant: "destructive",
-        title: "Failed to record stock movement",
-        description: error.message || "An error occurred while saving the movement",
+        title: t("Failed to record stock movement"),
+        description: error.message || t("An error occurred while saving the movement"),
       });
     },
   });
 
   const onSubmit = (data: StockMovementForm) => {
     if (!canCreateStockMovement) {
-      toast({ variant: "destructive", title: t("Permission required"), description: "You are not allowed to record stock movements." });
+      toast({ variant: "destructive", title: t("Permission required"), description: t("You are not allowed to record stock movements.") });
       return;
     }
     if (data.movementType === "adjustment" && !canAdjustStock) {
-      toast({ variant: "destructive", title: t("Permission required"), description: "You are not allowed to perform stock adjustments." });
+      toast({ variant: "destructive", title: t("Permission required"), description: t("You are not allowed to perform stock adjustments.") });
       return;
     }
     createMutation.mutate(data);
@@ -611,7 +613,7 @@ export default function WarehousePage() {
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs text-muted-foreground">{t("Quantité reçue")}</p>
-                  <p className="font-semibold text-sm md:text-base">{summaryStats.totalQtyIn.toLocaleString()}</p>
+                  <p className="font-semibold text-sm md:text-base">{amountOf(summaryStats.totalQtyIn)}</p>
                 </div>
               </div>
             </CardContent>
@@ -637,7 +639,7 @@ export default function WarehousePage() {
                 {t("Filtres")}{[filterProductId!=="all",filterType!=="all",dateFrom,dateTo].some(Boolean)?" •":""}
               </button>
               <Select value={filterProductId} onValueChange={setFilterProductId}>
-                <SelectTrigger className="w-full" data-testid="select-filter-product">
+                <SelectTrigger aria-label={t("Filtrer par produit")} className="w-full" data-testid="select-filter-product">
                   <SelectValue placeholder={t("Filtrer par produit")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -651,7 +653,7 @@ export default function WarehousePage() {
               </Select>
 
               <Select value={filterType} onValueChange={setFilterType}>
-                <SelectTrigger className="w-full" data-testid="select-filter-type">
+                <SelectTrigger aria-label={t("Filtrer par type")} className="w-full" data-testid="select-filter-type">
                   <SelectValue placeholder={t("Filtrer par type")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -703,7 +705,7 @@ export default function WarehousePage() {
                       return (
                         <TableRow key={movement.id} data-testid={`row-movement-${movement.id}`}>
                           <TableCell className="whitespace-nowrap">
-                            {format(new Date(movement.createdAt), "MMM d, yyyy HH:mm")}
+                            {format(new Date(movement.createdAt), "PPp")}
                           </TableCell>
 
                           <TableCell>
@@ -717,29 +719,29 @@ export default function WarehousePage() {
                             <div>
                               <p className="font-medium">{movement.productName || `Product #${movement.productId}`}</p>
                               {movement.productUnit && (
-                                <p className="text-xs text-muted-foreground">{movement.productUnit}</p>
+                                <p className="text-xs text-muted-foreground">{unitName(movement.productUnit)}</p>
                               )}
                             </div>
                           </TableCell>
 
-                          <TableCell>{movement.batchId ? (movement.batchNumber || `#${movement.batchId}`) : "Auto / FIFO"}</TableCell>
+                          <TableCell>{movement.batchId ? (movement.batchNumber || `#${movement.batchId}`) : t("Auto / FIFO")}</TableCell>
 
                           <TableCell className={`text-right font-mono ${isIncoming ? "text-green-600" : "text-red-600"}`}>
                             {isIncoming ? "+" : "-"}
-                            {qty.toLocaleString()}
+                            {amountOf(qty)}
                           </TableCell>
 
                           <TableCell className="text-right">{formatGMD(parseNumber(movement.unitCost))}</TableCell>
 
                           <TableCell className="text-right font-semibold">{formatGMD(parseNumber(movement.totalValue))}</TableCell>
 
-                          <TableCell className="max-w-[220px] truncate">{movement.reason || movement.notes || "-"}</TableCell>
+                          <TableCell className="max-w-[220px] truncate">{serverText(movement.reason || movement.notes || "-")}</TableCell>
 
                           <TableCell>
                             <div>
                               <p>{movement.referenceNumber || "-"}</p>
                               {movement.referenceType && (
-                                <p className="text-xs text-muted-foreground capitalize">{movement.referenceType}</p>
+                                <p className="text-xs text-muted-foreground capitalize">{serverText(movement.referenceType)}</p>
                               )}
                             </div>
                           </TableCell>
@@ -768,13 +770,13 @@ export default function WarehousePage() {
                             {getMovementBadge(movement.movementType)}
                           </div>
                           <span className="text-xs text-muted-foreground whitespace-nowrap">
-                            {format(new Date(movement.createdAt), "MMM d, yyyy")}
+                            {format(new Date(movement.createdAt), "PP")}
                           </span>
                         </div>
 
                         <p className="font-medium">{movement.productName || `Product #${movement.productId}`}</p>
                         <p className="text-xs text-muted-foreground mt-1">
-                          {t("Lot")} · {movement.batchId ? (movement.batchNumber || `#${movement.batchId}`) : "Auto / FIFO"}
+                          {t("Lot")} · {movement.batchId ? (movement.batchNumber || `#${movement.batchId}`) : t("Auto / FIFO")}
                         </p>
 
                         <div className="grid grid-cols-2 gap-2 mt-3 text-sm">
@@ -782,7 +784,7 @@ export default function WarehousePage() {
                             <span className="text-muted-foreground">{t("Qté")} </span>
                             <span className={`font-mono ${isIncoming ? "text-green-600" : "text-red-600"}`}>
                               {isIncoming ? "+" : "-"}
-                              {parseNumber(movement.quantity).toLocaleString()}
+                              {amountOf(parseNumber(movement.quantity))}
                             </span>
                           </div>
                           <div>
@@ -797,11 +799,11 @@ export default function WarehousePage() {
                         </div>
 
                         {(movement.reason || movement.notes) && (
-                          <p className="text-sm text-muted-foreground mt-2">{movement.reason || movement.notes}</p>
+                          <p className="text-sm text-muted-foreground mt-2">{serverText(movement.reason || movement.notes || "")}</p>
                         )}
 
                         <div className="mt-2 text-xs text-muted-foreground space-y-1">
-                          <div>{movement.referenceNumber || "-"}{movement.referenceType ? ` • ${movement.referenceType}` : ""}</div>
+                          <div>{movement.referenceNumber || "-"}{movement.referenceType ? ` • ${serverText(movement.referenceType)}` : ""}</div>
                           <div>{t("Recorded By")} · {movement.createdByName || "-"}</div>
                         </div>
                       </CardContent>
@@ -880,7 +882,7 @@ export default function WarehousePage() {
                         </SelectContent>
                       </Select>
                       {selectedProduct && (
-                        <p className="text-xs text-muted-foreground">{t("Stock actuel :")}{currentProductStock.toLocaleString()} {selectedProduct.unit} • Active batches: {availableBatches.length} • Total batches: {productBatches.length}
+                        <p className="text-xs text-muted-foreground">{t("Stock actuel :")} {amount(currentProductStock, selectedProduct.unit)} {t("• Active batches:")} {availableBatches.length} {t("• Total batches:")} {productBatches.length}
                         </p>
                       )}
                       <FormMessage />
@@ -894,16 +896,16 @@ export default function WarehousePage() {
                   <CardContent className="p-4 grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
                     <div>
                       <p className="text-muted-foreground">{t("Stock actuel")}</p>
-                      <p className="font-semibold">{currentProductStock.toLocaleString()} {selectedProduct.unit}</p>
+                      <p className="font-semibold">{amount(currentProductStock, selectedProduct.unit)}</p>
                     </div>
                     <div>
                       <p className="text-muted-foreground">{t("Quantité disponible dans le lot")}</p>
-                      <p className="font-semibold">{totalAvailableInBatches.toLocaleString()} {selectedProduct.unit}</p>
+                      <p className="font-semibold">{amount(totalAvailableInBatches, selectedProduct.unit)}</p>
                     </div>
                     <div>
                       <p className="text-muted-foreground">{t("Stock après mouvement")}</p>
                       <p className={`font-semibold ${projectedStock < 0 ? "text-red-600" : "text-foreground"}`}>
-                        {projectedStock.toLocaleString()} {selectedProduct.unit}
+                        {amount(projectedStock, selectedProduct.unit)}
                       </p>
                     </div>
                   </CardContent>
@@ -930,7 +932,7 @@ export default function WarehousePage() {
                             const remaining = parseNumber(batch.remainingQuantity);
                             return (
                               <SelectItem key={batch.id} value={batch.id.toString()}>
-                                #{batch.id} {batch.batchNumber ? `• ${batch.batchNumber}` : ""} • {remaining.toLocaleString()} left
+                                #{batch.id} {batch.batchNumber ? `• ${batch.batchNumber}` : ""} • {amountOf(remaining)} {t("left")}
                                 {remaining <= 0 && !batchRequiredForOutgoing ? " • depleted" : ""}
                               </SelectItem>
                             );
@@ -939,7 +941,7 @@ export default function WarehousePage() {
                       </Select>
                       {selectedBatch && (
                         <p className="text-xs text-muted-foreground">
-                          Batch remaining: {batchRemaining.toLocaleString()} {selectedProduct?.unit} • Cost: {formatGMD(parseNumber(selectedBatch.costPrice))}
+                          {t("Batch remaining:")} {amount(batchRemaining, selectedProduct?.unit)} {t("• Cost:")} {formatGMD(parseNumber(selectedBatch.costPrice))}
                         </p>
                       )}
                       {!selectedBatch && batchRequiredForOutgoing && selectedProduct && (
@@ -959,7 +961,7 @@ export default function WarehousePage() {
                     name="quantity"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Quantité</FormLabel>
+                        <FormLabel>{t("Quantité")}</FormLabel>
                         <FormControl>
                           <Input type="number" step="0.01" min="0.01" {...field} data-testid="input-quantity" />
                         </FormControl>
@@ -987,14 +989,14 @@ export default function WarehousePage() {
               {quantityValue > 0 && (
                 <div className="rounded-lg border p-3 text-sm bg-muted/30">
                   <div className="flex items-center justify-between gap-3">
-                    <span className="text-muted-foreground">Movement value preview</span>
+                    <span className="text-muted-foreground">{t("Movement value preview")}</span>
                     <span className="font-semibold">{formatGMD(quantityValue * unitCostValue)}</span>
                   </div>
                   {selectedBatch && (
                     <div className="flex items-center justify-between gap-3 mt-2">
-                      <span className="text-muted-foreground">Batch balance after movement</span>
+                      <span className="text-muted-foreground">{t("Batch balance after movement")}</span>
                       <span className={batchRequiredForOutgoing && batchRemaining - quantityValue < 0 ? "text-red-600 font-semibold" : "font-semibold"}>
-                        {(batchRequiredForOutgoing ? batchRemaining - quantityValue : batchRemaining + quantityValue).toLocaleString()} {selectedProduct?.unit}
+                        {amount((batchRequiredForOutgoing ? batchRemaining - quantityValue : batchRemaining + quantityValue), selectedProduct?.unit)}
                       </span>
                     </div>
                   )}
@@ -1008,7 +1010,7 @@ export default function WarehousePage() {
                   <FormItem>
                     <FormLabel>{t("Motif")}</FormLabel>
                     <FormControl>
-                      <Input {...field} placeholder="e.g., New shipment arrival" data-testid="input-reason" />
+                      <Input {...field} placeholder={t("e.g., New shipment arrival")} data-testid="input-reason" />
                     </FormControl>
                     <div className="flex flex-wrap gap-2 pt-2">
                       {(quickReasons[selectedMovementType] || []).map((reason) => (
@@ -1017,9 +1019,9 @@ export default function WarehousePage() {
                           type="button"
                           variant="outline"
                           size="sm"
-                          onClick={() => field.onChange(reason)}
+                          onClick={() => field.onChange(serverText(reason))}
                         >
-                          {reason}
+                          {serverText(reason)}
                         </Button>
                       ))}
                     </div>
@@ -1050,7 +1052,7 @@ export default function WarehousePage() {
                     <FormItem>
                       <FormLabel>{t("Type de référence")}</FormLabel>
                       <FormControl>
-                        <Input {...field} placeholder="e.g., sale, batch, adjustment" data-testid="input-reference-type" />
+                        <Input {...field} placeholder={t("e.g., sale, batch, adjustment")} data-testid="input-reference-type" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>

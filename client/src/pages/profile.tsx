@@ -1,3 +1,4 @@
+import { enumLabel } from "@/lib/language";
 import { t } from "@/lib/language";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -18,17 +19,17 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp
 import { Loader2, User, Lock, Shield, Eye, EyeOff, Smartphone } from "lucide-react";
 
 const profileFormSchema = z.object({
-  firstName: z.string().min(1, "First name is required"),
-  lastName: z.string().min(1, "Last name is required"),
+  firstName: z.string().min(1, t("First name is required")),
+  lastName: z.string().min(1, t("Last name is required")),
   phone: z.string().optional(),
 });
 
 const passwordFormSchema = z.object({
-  currentPassword: z.string().min(1, "Current password is required"),
-  newPassword: z.string().min(6, "Password must be at least 6 characters"),
-  confirmPassword: z.string().min(1, "Please confirm your password"),
+  currentPassword: z.string().min(1, t("Current password is required")),
+  newPassword: z.string().min(8, t("Utilisez au moins 8 caractères")),
+  confirmPassword: z.string().min(1, t("Please confirm your password")),
 }).refine(data => data.newPassword === data.confirmPassword, {
-  message: "Passwords don't match",
+  message: t("Passwords don't match"),
   path: ["confirmPassword"],
 });
 
@@ -105,14 +106,14 @@ export default function ProfilePage() {
       queryClient.invalidateQueries({ queryKey: ["/api/profile"] });
       queryClient.invalidateQueries({ queryKey: ["/api/user"] });
       toast({
-        title: "Profile updated",
-        description: "Your profile has been updated successfully.",
+        title: t("Profile updated"),
+        description: t("Your profile has been updated successfully."),
       });
     },
     onError: () => {
       toast({
-        title: "Error",
-        description: "Failed to update profile. Please try again.",
+        title: t("Error"),
+        description: t("Failed to update profile. Please try again."),
         variant: "destructive",
       });
     },
@@ -128,8 +129,8 @@ export default function ProfilePage() {
     },
     onSuccess: () => {
       toast({
-        title: "Password changed",
-        description: "Your password has been changed successfully.",
+        title: t("Password changed"),
+        description: t("Your password has been changed successfully."),
       });
       passwordForm.reset();
     },
@@ -144,7 +145,7 @@ export default function ProfilePage() {
         } catch {}
       }
       toast({
-        title: "Error",
+        title: t("Error"),
         description: message,
         variant: "destructive",
       });
@@ -166,8 +167,8 @@ export default function ProfilePage() {
     },
     onError: () => {
       toast({
-        title: "Error",
-        description: "Failed to start 2FA setup. Please try again.",
+        title: t("Error"),
+        description: t("Failed to start 2FA setup. Please try again."),
         variant: "destructive",
       });
     },
@@ -180,8 +181,8 @@ export default function ProfilePage() {
     },
     onSuccess: () => {
       toast({
-        title: "2FA Enabled",
-        description: "Two-factor authentication has been enabled for your account.",
+        title: t("2FA Enabled"),
+        description: t("Two-factor authentication has been enabled for your account."),
       });
       setSetupDialogOpen(false);
       setSetupData(null);
@@ -191,8 +192,8 @@ export default function ProfilePage() {
     },
     onError: () => {
       toast({
-        title: "Error",
-        description: "Invalid verification code. Please try again.",
+        title: t("Error"),
+        description: t("Invalid verification code. Please try again."),
         variant: "destructive",
       });
     },
@@ -205,8 +206,8 @@ export default function ProfilePage() {
     },
     onSuccess: () => {
       toast({
-        title: "2FA Disabled",
-        description: "Two-factor authentication has been disabled for your account.",
+        title: t("2FA Disabled"),
+        description: t("Two-factor authentication has been disabled for your account."),
       });
       setDisableDialogOpen(false);
       setDisablePassword("");
@@ -216,8 +217,8 @@ export default function ProfilePage() {
     },
     onError: () => {
       toast({
-        title: "Error",
-        description: "Failed to disable 2FA. Check your password and code.",
+        title: t("Error"),
+        description: t("Failed to disable 2FA. Check your password and code."),
         variant: "destructive",
       });
     },
@@ -253,13 +254,13 @@ export default function ProfilePage() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">E-mail</span>
+              <span className="text-sm text-muted-foreground">{t("E-mail")}</span>
               <span className="font-medium" data-testid="text-profile-email">{profile?.email}</span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-sm text-muted-foreground">{t("Role")}</span>
               <Badge variant={profile?.role === "admin" || profile?.role === "back_desk" ? "default" : "secondary"} data-testid="badge-profile-role">
-                {profile?.role}
+                {enumLabel(profile?.role)}
               </Badge>
             </div>
             <div className="flex items-center justify-between">
@@ -430,7 +431,7 @@ export default function ProfilePage() {
             </div>
             <div className="flex items-center justify-between">
               <span className="text-sm text-muted-foreground">{t("Phone")}</span>
-              <span className="font-medium">{profile?.phone || "Not set"}</span>
+              <span className="font-medium">{profile?.phone || t("Not set")}</span>
             </div>
             <p className="text-sm text-muted-foreground mt-4">
               {t("Contact an administrator to update your personal information.")}
@@ -466,7 +467,7 @@ export default function ProfilePage() {
                           data-testid="input-current-password"
                           placeholder={t("Enter your current password")}
                         />
-                        <Button
+                        <Button aria-label={t("Show or hide password")}
                           type="button"
                           variant="ghost"
                           size="icon"
@@ -495,7 +496,7 @@ export default function ProfilePage() {
                           data-testid="input-new-password"
                           placeholder={t("Enter your new password")}
                         />
-                        <Button
+                        <Button aria-label={t("Show or hide password")}
                           type="button"
                           variant="ghost"
                           size="icon"
@@ -506,7 +507,7 @@ export default function ProfilePage() {
                         </Button>
                       </div>
                     </FormControl>
-                    <FormDescription>Must be at least 6 characters</FormDescription>
+                    <FormDescription>{t("Utilisez au moins 8 caractères")}</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -523,9 +524,9 @@ export default function ProfilePage() {
                           {...field}
                           type={showConfirmPassword ? "text" : "password"}
                           data-testid="input-confirm-password"
-                          placeholder="Confirm your new password"
+                          placeholder={t("Confirm your new password")}
                         />
-                        <Button
+                        <Button aria-label={t("Show or hide password")}
                           type="button"
                           variant="ghost"
                           size="icon"
@@ -555,22 +556,22 @@ export default function ProfilePage() {
       <Dialog open={setupDialogOpen} onOpenChange={setSetupDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Set Up Two-Factor Authentication</DialogTitle>
+            <DialogTitle>{t("Set Up Two-Factor Authentication")}</DialogTitle>
             <DialogDescription>
-              Scan the QR code with your authenticator app (Google Authenticator, Authy, etc.)
+              {t("Scan the QR code with your authenticator app (Google Authenticator, Authy, etc.)")}
             </DialogDescription>
           </DialogHeader>
           {setupData && (
             <div className="space-y-4">
               <div className="flex justify-center">
-                <img src={setupData.qrCode} alt="2FA QR Code" className="border rounded-lg" />
+                <img src={setupData.qrCode} alt={t("2FA QR Code")} className="border rounded-lg" />
               </div>
               <div className="text-center">
-                <p className="text-sm text-muted-foreground mb-1">Or enter this code manually:</p>
+                <p className="text-sm text-muted-foreground mb-1">{t("Or enter this code manually:")}</p>
                 <code className="bg-muted px-2 py-1 rounded text-sm">{setupData.secret}</code>
               </div>
               <div className="space-y-2">
-                <p className="text-sm font-medium">Enter the 6-digit code from your app:</p>
+                <p className="text-sm font-medium">{t("Enter the 6-digit code from your app:")}</p>
                 <InputOTP
                   value={verifyCode}
                   onChange={setVerifyCode}
@@ -603,7 +604,7 @@ export default function ProfilePage() {
               {verify2FAMutation.isPending && (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               )}
-              Verify & Enable
+              {t("Verify & Enable")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -611,14 +612,14 @@ export default function ProfilePage() {
       <Dialog open={disableDialogOpen} onOpenChange={setDisableDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Disable Two-Factor Authentication</DialogTitle>
+            <DialogTitle>{t("Disable Two-Factor Authentication")}</DialogTitle>
             <DialogDescription>
-              Enter your password and a code from your authenticator app to disable 2FA.
+              {t("Enter your password and a code from your authenticator app to disable 2FA.")}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <label className="text-sm font-medium">Mot de passe</label>
+              <label className="text-sm font-medium">{t("Mot de passe")}</label>
               <Input
                 type="password"
                 value={disablePassword}
@@ -628,7 +629,7 @@ export default function ProfilePage() {
               />
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium">Authentication Code</label>
+              <label className="text-sm font-medium">{t("Authentication Code")}</label>
               <InputOTP
                 value={disableCode}
                 onChange={setDisableCode}

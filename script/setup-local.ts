@@ -7,11 +7,11 @@ import { spawnSync } from "node:child_process";
 
 async function main() {
   const url = new URL(process.env.DATABASE_URL || "");
-  if (url.pathname !== "/diallo_freres_db" || !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) throw new Error("Setup requires a dedicated local database named diallo_freres_db");
+  if (!/^\/diallo_freres_(?:db|test_[a-z0-9_]+)$/.test(url.pathname) || !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) throw new Error("Setup requires a dedicated local database named diallo_freres_db");
   const email = process.env.OWNER_EMAIL?.trim().toLowerCase();
   const password = process.env.OWNER_PASSWORD;
   if (!email || !email.includes("@") || !password || password.length < 12 || password.startsWith("REPLACE_")) throw new Error("Set OWNER_EMAIL and OWNER_PASSWORD (12+ characters) in .env");
-  const pool = new Pool({connectionString: url.toString()});
+  const pool = new Pool({connectionString: url.toString(), options: "-c timezone=Africa/Dakar"});
   try {
     const existing = await pool.query("SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'");
     if (existing.rows[0].n !== 0) throw new Error("Database is not empty. Setup stopped to protect your data. Use a fresh dedicated database.");
@@ -20,7 +20,7 @@ async function main() {
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
-      for (const filename of ["0016_security_single_device_admin_limits.sql", "0017_saas_business_subscription_audit_stock_transfer.sql", "0018_database_per_business_tenant_isolation.sql", "0019_tenant_workability_fixes.sql", "0020_developer_role_and_ui_settings.sql", "0021_action_permissions_reports_orders.sql"]) {
+      for (const filename of ["0016_security_single_device_admin_limits.sql", "0017_saas_business_subscription_audit_stock_transfer.sql", "0018_database_per_business_tenant_isolation.sql", "0019_tenant_workability_fixes.sql", "0020_developer_role_and_ui_settings.sql", "0021_action_permissions_reports_orders.sql", "0026_barcodes_and_indexes.sql"]) {
         let sql = await fs.readFile(path.join("migrations",filename), "utf8");
         // No legacy tenant data exists in this newly-created database. Skip backfills.
         if (filename.startsWith("0018")) sql = sql.replace(/^UPDATE .*;\s*$/gm, "");

@@ -1,15 +1,29 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" translate="no">
   <head>
     <meta charset="UTF-8" />
     <title>Diallo &amp; Frères — Gestion commerciale</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="icon" type="image/png" href="/brand/favicon.png" />
+    <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
+    <meta name="theme-color" content="#174d85" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <script>
+      (function(){
+        // Customers install the shop, staff install the till.
+        var shop=/^\/(shop\/?)?$/.test(location.pathname);
+        function add(tag,values){var node=document.createElement(tag);for(var key in values)node.setAttribute(key,values[key]);document.head.appendChild(node);}
+        add("link",{rel:"manifest",href:shop?"/shop.webmanifest":"/staff.webmanifest"});
+        add("meta",{name:"apple-mobile-web-app-title",content:shop?"Diallo & Frères":"D&F Caisse"});
+        window.addEventListener("beforeinstallprompt",function(event){event.preventDefault();window.installPrompt=event;window.dispatchEvent(new Event("install-ready"));});
+      })();
+    </script>
   </head>
   <body>
     <div id="root">
       <div id="startup" role="status" style="font:16px/1.5 system-ui,sans-serif;text-align:center;margin:16vh auto;padding:24px;max-width:380px">
-        <img width="72" height="72" src="/logo.png" alt="" style="margin:auto;object-fit:contain">
+        <img width="72" height="72" src="/brand/logo.png" alt="" style="margin:auto;object-fit:contain">
         <p id="startup-message">Chargement… / Loading…</p>
         <a id="startup-retry" href="" hidden style="padding:12px 24px;border-radius:10px;background:#174d85;color:white;text-decoration:none">Réessayer / Retry</a>
       </div>
@@ -18,7 +32,7 @@
       (function(){
         var retry=document.getElementById("startup-retry");
         var description=document.getElementById("startup-message");
-        var english=(navigator.language||"").indexOf("fr")!==0;
+        var english=/[?&]lang=en(&|$)/.test(location.search);
         try {var saved=localStorage.getItem("diallo-language");if(saved)english=saved==="en";}catch(e){}
         description.textContent=english?"Opening the shop…":"Ouverture de la boutique…";
         retry.textContent=english?"Retry":"Réessayer";

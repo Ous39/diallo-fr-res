@@ -57,7 +57,6 @@ const PagePermissionsPage = lazy(() => import("@/pages/page-permissions"));
 const WarehousePage = lazy(() => import("@/pages/warehouse"));
 const CreditorsPage = lazy(() => import("@/pages/creditors"));
 const DebtorsPage = lazy(() => import("@/pages/debtors"));
-const PublicPortalPage = lazy(() => import("@/pages/public-portal"));
 const BackDeskConsolePage = lazy(() => import("@/pages/backdesk-console"));
 const DeveloperStudioPage = lazy(() => import("@/pages/developer-studio"));
 const BranchesPage = lazy(() => import("@/pages/branches"));
@@ -209,6 +208,8 @@ function BranchScopeSelector() {
 
   if (!isAdmin) return null;
   if (!isBackDesk && !branchControl?.enabledForAdmin) return null;
+  // With a single shop there is nothing to choose.
+  if (branches.length <= 1) return null;
 
   const activeBranch = branches.find((branch) => String(branch.id) === activeShopId);
   const selectedLabel = activeShopId === "all" ? t("Toutes les boutiques") : activeBranch?.name || t("Selected branch");
@@ -801,7 +802,6 @@ function Router() {
           </AdminRoute>
         </ProtectedRoute>
       </Route>
-      <Route path="/public" component={PublicPortalPage} />
       <Route>
         <NotFound />
       </Route>

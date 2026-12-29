@@ -1,5 +1,6 @@
-import { receiptMarkup, type ReceiptOptions } from "../../shared/receipt-layout.ts";
+import { missingReceiptPage, receiptMarkup, type ReceiptOptions } from "../../shared/receipt-layout.ts";
 import type { ReceiptData } from "../../shared/receipt-content.ts";
+export { missingReceiptPage };
 export type { ReceiptOptions } from "../../shared/receipt-layout.ts";
 export { receiptMessage, type ReceiptData, type ReceiptLanguage, type BusinessProfile } from "../../shared/receipt-content.ts";
 import fs from "node:fs";

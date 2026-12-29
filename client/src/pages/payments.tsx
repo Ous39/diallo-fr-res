@@ -1,3 +1,4 @@
+import { t } from "@/lib/language";
 import "./payments.css";
 import { useState, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -76,7 +77,7 @@ function PaymentForm({invoices,initial,close,done}:{invoices:Invoice[];initial?:
             <input className={field} maxLength={100} data-testid="input-reference" value={reference} required={method!=="cash"} onChange={e=>{setReference(e.target.value);setVerified(false)}}/>
           </label>
           {method!=="cash"&&<label className="flex gap-2 text-sm items-center"><input type="checkbox" checked={verified} onChange={e=>setVerified(e.target.checked)}/>{tr("J’ai vérifié la réception du paiement.","I verified receipt of this payment.")}</label>}
-          <label className={control}>Notes<input className={field} data-testid="input-notes" maxLength={500} value={notes} onChange={e=>setNotes(e.target.value)}/></label>
+          <label className={control}>{t("Notes")}<input className={field} data-testid="input-notes" maxLength={500} value={notes} onChange={e=>setNotes(e.target.value)}/></label>
           {changed?<p role="alert" className="text-destructive">{tr("Solde modifié. Rouvrez la facture.","Balance changed. Reopen this invoice.")}</p>:
             invoice&&amount&&(cents<=0n||cents>balance?<p role="alert" className="text-sm text-destructive">{tr("Le montant doit être positif et ne pas dépasser le solde.","Enter a positive amount up to the balance due.")}</p>:
             <div className="flex flex-wrap justify-between gap-1 font-semibold" role="status"><span>{tr("Solde après paiement","Remaining balance")}</span>{money(fixed(balance-cents))}</div>)}
@@ -173,7 +174,7 @@ export default function PaymentsPage(){
         <div className="p-6" role="alert">{tr("Données indisponibles","Data unavailable")} <Button onClick={refresh}>{tr("Réessayer","Retry")}</Button></div>:
         !rows.length?<p className="p-10 text-center text-muted-foreground">{tr("Aucun résultat","No matching records")}</p>:<>
           <div className="payment-sum flex flex-wrap justify-between gap-2 px-4 py-3 bg-muted/60 text-sm">
-            <span>{rows.length} {due?tr("factures","invoices"):tr("paiements","payments")}</span>
+            <span>{rows.length} {due?rows.length===1?tr("facture","invoice"):tr("factures","invoices"):rows.length===1?tr("paiement","payment"):tr("paiements","payments")}</span>
             <strong>{due?tr("Solde","Balance"):tr("Encaissé","Collected")} · {sum(rows.map(r=>"amount" in r?r.amount:r.balance))}</strong>
           </div>
           <div className="tx-records divide-y" key={due?"outstanding":"payments"} ref={f.records} tabIndex={0} role="region"

@@ -46,7 +46,6 @@ type UiConfig = {
   tableMode: "comfortable" | "compact";
   pageWidth: "fluid" | "contained";
   animationLevel: "full" | "reduced";
-  receiptBrandLock: boolean;
   developerModeEnabled: boolean;
   handoffNotes: string;
 };
@@ -84,13 +83,12 @@ const DEFAULT_CONFIG: UiConfig = {
   tableMode: "comfortable",
   pageWidth: "fluid",
   animationLevel: "full",
-  receiptBrandLock: true,
   developerModeEnabled: true,
   handoffNotes: "",
 };
 
 const PRESETS = [
-  { name: "Jallow green", value: "211 71% 31%" },
+  { name: "Diallo blue", value: "211 71% 31%" },
   { name: "Fresh lime", value: "84 81% 38%" },
   { name: "Premium gold", value: "38 92% 42%" },
   { name: "Ocean blue", value: "197 84% 38%" },
@@ -253,17 +251,10 @@ export default function DeveloperStudioPage() {
                   <div className="space-y-2">
                     <Label>Color preset</Label>
                     <Select onValueChange={(value) => setForm({ ...form, primaryHsl: value })}>
-                      <SelectTrigger><SelectValue placeholder="Choose preset" /></SelectTrigger>
+                      <SelectTrigger aria-label="Choose preset"><SelectValue placeholder="Choose preset" /></SelectTrigger>
                       <SelectContent>{PRESETS.map((p) => <SelectItem key={p.value} value={p.value}>{p.name}</SelectItem>)}</SelectContent>
                     </Select>
                   </div>
-                </div>
-                <div className="flex items-center justify-between rounded-lg border p-3">
-                  <div>
-                    <Label>Lock receipt brand to Jallow&apos;s Fruits</Label>
-                    <p className="text-xs text-muted-foreground">Prevents old external branding from appearing on receipts.</p>
-                  </div>
-                  <Switch checked={form.receiptBrandLock} onCheckedChange={(checked) => setForm({ ...form, receiptBrandLock: checked })} />
                 </div>
               </CardContent>
             </Card>
@@ -308,42 +299,42 @@ export default function DeveloperStudioPage() {
               <div className="space-y-2">
                 <Label>Layout density</Label>
                 <Select value={form.density} onValueChange={(value: UiConfig["density"]) => setForm({ ...form, density: value })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="Layout density"><SelectValue /></SelectTrigger>
                   <SelectContent><SelectItem value="comfortable">Comfortable</SelectItem><SelectItem value="compact">Compact</SelectItem></SelectContent>
                 </Select>
               </div>
               <div className="space-y-2">
                 <Label>Table mode</Label>
                 <Select value={form.tableMode} onValueChange={(value: UiConfig["tableMode"]) => setForm({ ...form, tableMode: value })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="Table mode"><SelectValue /></SelectTrigger>
                   <SelectContent><SelectItem value="comfortable">Comfortable</SelectItem><SelectItem value="compact">Compact / data-heavy</SelectItem></SelectContent>
                 </Select>
               </div>
               <div className="space-y-2">
                 <Label>Page width</Label>
                 <Select value={form.pageWidth} onValueChange={(value: UiConfig["pageWidth"]) => setForm({ ...form, pageWidth: value })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="Page width"><SelectValue /></SelectTrigger>
                   <SelectContent><SelectItem value="fluid">Fluid</SelectItem><SelectItem value="contained">Contained / centered</SelectItem></SelectContent>
                 </Select>
               </div>
               <div className="space-y-2">
                 <Label>Corner radius</Label>
                 <Select value={form.themeRadius} onValueChange={(value: UiConfig["themeRadius"]) => setForm({ ...form, themeRadius: value })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="Corner radius"><SelectValue /></SelectTrigger>
                   <SelectContent><SelectItem value="soft">Soft</SelectItem><SelectItem value="standard">Standard</SelectItem><SelectItem value="sharp">Sharp</SelectItem></SelectContent>
                 </Select>
               </div>
               <div className="space-y-2">
                 <Label>Font scale</Label>
                 <Select value={form.fontScale} onValueChange={(value: UiConfig["fontScale"]) => setForm({ ...form, fontScale: value })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="Font scale"><SelectValue /></SelectTrigger>
                   <SelectContent><SelectItem value="small">Small</SelectItem><SelectItem value="normal">Normal</SelectItem><SelectItem value="large">Large</SelectItem></SelectContent>
                 </Select>
               </div>
               <div className="space-y-2">
                 <Label>Motion</Label>
                 <Select value={form.animationLevel} onValueChange={(value: UiConfig["animationLevel"]) => setForm({ ...form, animationLevel: value })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="Motion"><SelectValue /></SelectTrigger>
                   <SelectContent><SelectItem value="full">Full</SelectItem><SelectItem value="reduced">Reduced</SelectItem></SelectContent>
                 </Select>
               </div>

@@ -6,7 +6,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Eye, EyeOff, Loader2, ShieldCheck, ArrowLeft } from "lucide-react";
-import jallowsLogo from "@/assets/diallo-logo.png";
+import { BrandLogo } from "@/components/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/input-otp";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth-context";
+import { InstallApp } from "@/components/install-app";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 const fr=language==="fr";
@@ -77,7 +78,7 @@ export default function LoginPage() {
     } catch (error: any) {
       console.error("Login error:", error);
       // Clean the error message to remove JSON string if present
-      let errorMessage = error.message || "Invalid email or password";
+      let errorMessage = error.message || t("Invalid email or password");
 
       // Check if error message contains JSON string like: 401: {"message":"Invalid email or password"}
       if (errorMessage.includes('{') && errorMessage.includes('}')) {
@@ -122,8 +123,8 @@ export default function LoginPage() {
     if (twoFactorCode.length !== 6) {
       toast({
         variant: "destructive",
-        title: "Invalid Code",
-        description: "Please enter a 6-digit verification code",
+        title: t("Invalid Code"),
+        description: t("Please enter a 6-digit verification code"),
       });
       return;
     }
@@ -135,7 +136,7 @@ export default function LoginPage() {
     } catch (error: any) {
       console.error("2FA verification error:", error);
       // Clean the error message for 2FA too
-      let errorMessage = error.message || "Invalid verification code";
+      let errorMessage = error.message || t("Invalid verification code");
 
       if (errorMessage.includes('{') && errorMessage.includes('}')) {
         try {
@@ -157,7 +158,7 @@ export default function LoginPage() {
 
       toast({
         variant: "destructive",
-        title: "Verification Failed",
+        title: t("Verification Failed"),
         description: errorMessage,
       });
       setTwoFactorCode("");
@@ -181,11 +182,7 @@ export default function LoginPage() {
 
         <Card className="w-full max-w-md">
           <CardHeader className="text-center">
-            <img 
-              src={jallowsLogo} 
-              alt="Diallo & Frères" 
-              className="mx-auto mb-4 h-20 w-20 rounded-xl object-cover"
-            />
+            <BrandLogo className="mx-auto mb-4 h-20 w-20 rounded-xl" />
             <CardTitle className="text-2xl">{t("Two-Factor Authentication")}</CardTitle>
             <CardDescription>
               {fr?"Entrez le code à 6 chiffres de votre application.":"Enter the 6-digit code from your authenticator app."}
@@ -255,11 +252,7 @@ export default function LoginPage() {
 
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <img 
-            src={jallowsLogo} 
-            alt="Diallo & Frères" 
-            className="mx-auto mb-4 h-20 w-20 rounded-xl object-cover"
-          />
+          <BrandLogo className="mx-auto mb-4 h-20 w-20 rounded-xl" />
           <CardTitle className="text-2xl">{t("Bienvenue")}</CardTitle>
           <CardDescription>
             {fr?"Connexion à la caisse Diallo & Frères":"Sign in to Diallo & Frères POS"}
@@ -273,11 +266,11 @@ export default function LoginPage() {
                 name="email"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>E-mail</FormLabel>
+                    <FormLabel>{t("E-mail")}</FormLabel>
                     <FormControl>
                       <Input
                         type="email"
-                        placeholder="you@example.com"
+                        placeholder={t("you@example.com")}
                         autoComplete="email"
                         data-testid="input-email"
                         {...field}
@@ -338,6 +331,7 @@ export default function LoginPage() {
             </form>
           </Form>
 
+          <InstallApp always className="mt-3 w-full" />
           <div className="mt-6 text-center text-sm text-muted-foreground">
             <a href="/" className="hover:text-primary">{t("Retour à l'accueil")}</a>
           </div>

@@ -17,3 +17,8 @@ export function saveAttachment(file:File){
   a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
+/** Lets a computer paste the picture into WhatsApp, which cannot receive a file from a web address. */
+export async function copyImage(file:File|undefined):Promise<boolean> {
+  if(file?.type!=="image/png" || typeof ClipboardItem==="undefined" || !navigator.clipboard?.write)return false;
+  try { await navigator.clipboard.write([new ClipboardItem({"image/png":file})]); return true; } catch { return false; }
+}
